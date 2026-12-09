@@ -295,6 +295,11 @@ begin
   update editions set results_published = false where year = p_year;
 end $$;
 
+revoke execute on function public.has_profile(), public.is_admin(), public.is_presenter(int),
+  public.voting_is_open(int), public.can_vote(int, int, int) from public, anon;
+grant execute on function public.has_profile(), public.is_admin(), public.is_presenter(int),
+  public.voting_is_open(int), public.can_vote(int, int, int) to authenticated;
+
 revoke all on function public.get_results(int), public.publish_results(int), public.unpublish_results(int),
   public.unclaimed_members(text), public.claim_member(int, text), public.admin_reset_password(uuid, text)
   from public, anon;
