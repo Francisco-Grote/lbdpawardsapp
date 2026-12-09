@@ -1,0 +1,3 @@
+credenciales*.csv
+node_modules/
+.env

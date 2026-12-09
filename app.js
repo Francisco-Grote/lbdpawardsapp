@@ -1,0 +1,907 @@
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
+
+const $app = document.getElementById("app");
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  let pendingValue;
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+    else if (k === "value") pendingValue = v;
+    else if (["checked", "disabled", "selected"].includes(k)) el[k] = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : String(c)); // texto siempre como texto, nunca HTML
+  }
+  if (pendingValue !== undefined) el.value = pendingValue;
+  return el;
+}
+
+let toastTimer;
+function toast(msg, isErr = false) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = "show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = ""), 2600);
+}
+
+function confirmModal(title, text, okLabel = "Confirmar", danger = false) {
+  return new Promise((resolve) => {
+    const close = (v) => { bg.remove(); resolve(v); };
+    const bg = h("div", { class: "modal-bg", onclick: (e) => e.target === bg && close(false) },
+      h("div", { class: "modal" },
+        h("h4", null, title),
+        h("p", null, text),
+        h("div", { class: "actions" },
+          h("button", { class: "btn ghost", onclick: () => close(false) }, "Cancelar"),
+          h("button", { class: "btn" + (danger ? " danger" : ""), onclick: () => close(true) }, okLabel))));
+    document.body.append(bg);
+  });
+}
+
+const fail = (error, fallback = "Algo salió mal") => {
+  console.error(error);
+  toast(error?.message?.includes("presentadores") ? error.message : fallback, true);
+};
+const byName = (a, b) => a.name.localeCompare(b.name, "es");
+const joinNames = (arr) => arr.length <= 1 ? arr.join("") : arr.slice(0, -1).join(", ") + " y " + arr.at(-1);
+
+// ---------------------------------------------------------------------------
+// Estado
+// ---------------------------------------------------------------------------
+const S = {
+  session: null,
+  me: null,               // { user_id, username, member_id, is_admin }
+  presenterYears: new Set(),
+  members: [], categories: [], editions: [], edCats: [], winners: [], presenters: [],
+  tab: "votar",
+  voteYear: null, myVotes: {}, draft: {}, votesLoadedFor: null, saving: false,
+  hist: "anio", histYear: null, histCat: null,
+  resYear: null, results: null, resTimer: null, reveal: false, revealIdx: 0, revealShown: false,
+  adminSec: "ediciones", adminYear: null, adminProfiles: [], adminSettings: null,
+  allMyVotes: [],
+  hidden: (() => { try { return localStorage.getItem("lbdp-hidden") !== "0"; } catch { return true; } })(),
+};
+const VOTES_FROM_YEAR = 2026; // "Mis votos" arranca acá
+const USERNAME_RE = /^[a-z0-9._-]{3,20}$/;
+function setHidden(v) {
+  S.hidden = v;
+  try { localStorage.setItem("lbdp-hidden", v ? "1" : "0"); } catch {}
+  render();
+}
+
+const configured = !SUPABASE_URL.includes("TU-PROYECTO") && !SUPABASE_ANON_KEY.includes("TU-ANON");
+const sb = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+// Derivados
+const member = (id) => S.members.find((m) => m.id === id);
+const mName = (id) => member(id)?.name ?? "¿?";
+const category = (id) => S.categories.find((c) => c.id === id);
+const edition = (y) => S.editions.find((e) => e.year === y);
+const years = () => S.editions.map((e) => e.year).sort((a, b) => b - a);
+const catsForYear = (y, onlyVotable = false) =>
+  S.edCats.filter((ec) => ec.year === y && (!onlyVotable || ec.votable))
+    .map((ec) => ({ ...category(ec.category_id), votable: ec.votable }))
+    .filter((c) => c.id != null)
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+const nominees = () => S.members.filter((m) => m.active && m.nominable).sort(byName);
+const isPublished = (y) => !!edition(y)?.results_published;
+const publishedWinners = () => S.winners.filter((w) => isPublished(w.year));
+const winnersOf = (y, catId) => S.winners.filter((w) => w.year === y && w.category_id === catId).map((w) => mName(w.member_id)).sort();
+function votingOpen(y) {
+  const e = edition(y);
+  if (!e || !e.voting_open || e.results_published) return false;
+  return !e.voting_closes_at || new Date(e.voting_closes_at) > new Date();
+}
+const fmtDate = (iso) => new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+// ---------------------------------------------------------------------------
+// Datos
+// ---------------------------------------------------------------------------
+async function loadPublic() {
+  const [m, c, e, ec, w, pr] = await Promise.all([
+    sb.from("members").select("*"),
+    sb.from("categories").select("*"),
+    sb.from("editions").select("*"),
+    sb.from("edition_categories").select("*"),
+    sb.from("winners").select("*"),
+    sb.from("presenters").select("*"),
+  ]);
+  for (const r of [m, c, e, ec, w, pr]) if (r.error) throw r.error;
+  S.members = m.data; S.categories = c.data; S.editions = e.data; S.edCats = ec.data; S.winners = w.data; S.presenters = pr.data;
+}
+
+async function loadMe() {
+  const uid = S.session.user.id;
+  const p = await sb.from("profiles").select("*").eq("user_id", uid).maybeSingle();
+  if (p.error) throw p.error;
+  S.me = p.data;
+  S.presenterYears = new Set();
+  if (S.me) {
+    const pr = await sb.from("presenters").select("year").eq("member_id", S.me.member_id);
+    S.presenterYears = new Set((pr.data || []).map((r) => r.year));
+  }
+}
+
+async function loadAllMyVotes() {
+  const { data, error } = await sb.from("votes").select("year, category_id, nominee_id").gte("year", VOTES_FROM_YEAR);
+  if (!error) S.allMyVotes = data;
+}
+
+async function loadMyVotes(year, force = false) {
+  if (!force && S.votesLoadedFor === year) return;
+  const { data, error } = await sb.from("votes").select("category_id, nominee_id").eq("year", year);
+  if (error) return fail(error, "No pude cargar tus votos");
+  S.myVotes = Object.fromEntries(data.map((v) => [v.category_id, v.nominee_id]));
+  S.draft = { ...S.myVotes };
+  S.votesLoadedFor = year;
+}
+
+let rtTimer, rtChannel;
+function subscribeRealtime() {
+  if (rtChannel) sb.removeChannel(rtChannel);
+  const ch = (rtChannel = sb.channel("lbdp-public"));
+  for (const table of ["editions", "edition_categories", "winners", "members", "categories", "presenters"]) {
+    ch.on("postgres_changes", { event: "*", schema: "public", table }, () => {
+      clearTimeout(rtTimer);
+      rtTimer = setTimeout(async () => {
+        try { await Promise.all([loadPublic(), loadMe()]); render(); } catch (e) { console.error(e); }
+      }, 300);
+    });
+  }
+  ch.subscribe();
+}
+
+// ---------------------------------------------------------------------------
+// Arranque y login
+// ---------------------------------------------------------------------------
+async function boot() {
+  if (!configured) {
+    $app.replaceChildren(h("div", { class: "login" },
+      h("div", { class: "logo" }, "LBDP", h("span", null, "AWARDS")),
+      h("p", { class: "hint" }, "Falta configurar config.js con la URL y la anon key de Supabase.")));
+    return;
+  }
+  const { data } = await sb.auth.getSession();
+  S.session = data.session;
+  sb.auth.onAuthStateChange((_ev, session) => {
+    const was = !!S.session;
+    S.session = session;
+    if (was !== !!session) start();
+  });
+  start();
+  setInterval(() => { if (S.tab === "votar" && S.me) render(); }, 30000); // cierre automático por fecha
+}
+
+async function start() {
+  stopResultsPolling();
+  if (!S.session) return renderLogin();
+  try {
+    await loadMe();
+    if (!S.me) return renderClaim();
+    await loadPublic();
+  } catch (e) {
+    fail(e, "No pude conectarme a la base");
+    return;
+  }
+  const ys = years();
+  const openYear = ys.find((y) => votingOpen(y));
+  S.voteYear = S.voteYear ?? openYear ?? ys[0];
+  S.histYear = S.histYear ?? ys.find((y) => isPublished(y)) ?? ys[0];
+  S.histCat = S.histCat ?? S.categories.slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.id;
+  S.resYear = S.resYear ?? [...S.presenterYears].sort((a, b) => b - a)[0] ?? null;
+  S.adminYear = S.adminYear ?? ys[0];
+  subscribeRealtime();
+  await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes()]);
+  render();
+}
+
+const logo = () => h("div", { class: "logo" }, "LBDP", h("span", null, "AWARDS"));
+
+function renderLogin(mode = "login") {
+  const reg = mode === "register";
+  const user = h("input", { class: "input", placeholder: "Usuario (ej. nachito)", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
+  const pass = h("input", { class: "input", type: "password", placeholder: "Contraseña", autocomplete: reg ? "new-password" : "current-password" });
+  const pass2 = reg ? h("input", { class: "input", type: "password", placeholder: "Repetí la contraseña", autocomplete: "new-password" }) : null;
+  const code = reg ? h("input", { class: "input", placeholder: "Código del grupo", autocapitalize: "characters", spellcheck: "false" }) : null;
+  const btn = h("button", { class: "btn block", type: "submit" }, reg ? "Crear cuenta" : "Entrar");
+  const form = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const u = user.value.trim().toLowerCase().replace(/\s+/g, "");
+      if (!u || !pass.value) return;
+      if (reg) {
+        if (!USERNAME_RE.test(u)) return toast("Usuario: 3 a 20 letras o números, sin espacios", true);
+        if (pass.value.length < 6) return toast("La contraseña necesita mínimo 6 caracteres", true);
+        if (pass.value !== pass2.value) return toast("Las contraseñas no coinciden", true);
+        if (!code.value.trim()) return toast("Pedile el código del grupo a Francisco", true);
+        try { sessionStorage.setItem("lbdp-code", code.value.trim()); } catch {}
+      }
+      btn.disabled = true;
+      const email = `${u}@${EMAIL_DOMAIN}`;
+      const { data, error } = reg
+        ? await sb.auth.signUp({ email, password: pass.value })
+        : await sb.auth.signInWithPassword({ email, password: pass.value });
+      btn.disabled = false;
+      if (error) {
+        const msg = reg
+          ? (/registered|exists/i.test(error.message) ? "Ese usuario ya existe" : "No se pudo crear la cuenta")
+          : "Usuario o contraseña incorrectos";
+        return fail(error, msg);
+      }
+      if (reg && !data.session) toast("Cuenta creada. Ahora ingresá con tu usuario.");
+    },
+  }, user, pass, pass2, code, btn);
+  $app.replaceChildren(h("div", { class: "login" },
+    logo(),
+    h("div", { class: "seg", style: "width:100%;max-width:340px;margin-top:36px;margin-bottom:0" },
+      h("button", { class: reg ? "" : "on", onclick: () => renderLogin("login") }, "Ingresar"),
+      h("button", { class: reg ? "on" : "", onclick: () => renderLogin("register") }, "Registrarme")),
+    h("div", { style: "width:100%;max-width:340px" }, form),
+    h("p", { class: "hint" }, reg ? "Usá un usuario que te acuerdes: con eso vas a entrar." : "¿Primera vez? Tocá Registrarme.")));
+}
+
+// Paso 2 del registro: "¿Quién sos?"
+async function renderClaim() {
+  let savedCode = "";
+  try { savedCode = sessionStorage.getItem("lbdp-code") || ""; } catch {}
+  const code = h("input", { class: "input", placeholder: "Código del grupo", value: savedCode, autocapitalize: "characters" });
+  const list = h("div", { class: "stack", style: "width:100%;max-width:340px" });
+
+  async function loadList() {
+    list.replaceChildren(h("p", { class: "hint" }, "Buscando…"));
+    const { data, error } = await sb.rpc("unclaimed_members", { p_code: code.value.trim() });
+    if (error) { list.replaceChildren(h("p", { class: "hint" }, error.message.includes("Código") ? "Código incorrecto" : "No pude cargar la lista")); return; }
+    if (!data.length) { list.replaceChildren(h("p", { class: "hint" }, "No quedan integrantes sin cuenta. Hablá con el admin.")); return; }
+    list.replaceChildren(...data.map((m) => h("button", {
+      class: "btn ghost block", onclick: async () => {
+        if (!(await confirmModal("¿Sos " + m.name + "?", "Tu cuenta queda vinculada a " + m.name + ". No se puede cambiar sin el admin.", "Sí, soy yo"))) return;
+        const { error: err } = await sb.rpc("claim_member", { p_member: m.id, p_code: code.value.trim() });
+        if (err) return fail(err, err.message);
+        try { sessionStorage.removeItem("lbdp-code"); } catch {}
+        toast("¡Bienvenido, " + m.name + "!");
+        start();
+      },
+    }, m.name + (m.aka ? " (" + m.aka + ")" : ""))));
+  }
+
+  $app.replaceChildren(h("div", { class: "login" },
+    logo(),
+    h("h2", { class: "title", style: "margin-top:28px" }, "¿Quién sos?"),
+    h("div", { class: "form-inline", style: "width:100%;max-width:340px;margin-bottom:14px" }, code,
+      h("button", { class: "btn small", onclick: loadList }, "Ver")),
+    list,
+    h("button", { class: "btn ghost", style: "margin-top:20px", onclick: () => sb.auth.signOut() }, "Salir")));
+  if (savedCode) loadList();
+}
+
+// ---------------------------------------------------------------------------
+// Layout
+// ---------------------------------------------------------------------------
+function tabsList() {
+  const t = [["votar", "🗳️", "Votar"], ["misvotos", "👤", "Mis votos"], ["historico", "🏆", "Histórico"]];
+  if (S.presenterYears.size) t.push(["resultados", "📊", "Resultados"]);
+  if (S.me?.is_admin) t.push(["admin", "⚙️", "Admin"]);
+  return t;
+}
+
+function setTab(tab) {
+  S.tab = tab;
+  if (tab === "resultados") startResultsPolling(); else stopResultsPolling();
+  if (tab === "admin") loadAdminExtras().then(render);
+  render();
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  if (!S.me) return;
+  if (!tabsList().some(([k]) => k === S.tab)) S.tab = "votar";
+  const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, resultados: viewResultados, admin: viewAdmin }[S.tab]();
+  const header = h("header", { class: "top" },
+    h("div", { class: "brand" }, "LBDP AWARDS", h("small", null, S.me.username + " · " + mName(S.me.member_id))),
+    h("div", { class: "row", style: "gap:8px" },
+      h("button", {
+        class: "icon-btn eye" + (S.hidden ? " off" : ""), title: S.hidden ? "Mostrar mis votos" : "Ocultar mis votos",
+        "aria-label": S.hidden ? "Mostrar mis votos" : "Ocultar mis votos", onclick: () => setHidden(!S.hidden),
+      }, eyeIcon(S.hidden)),
+      h("button", { class: "icon-btn", onclick: accountSheet }, "Cuenta")));
+  const nav = h("nav", { class: "tabs" }, h("div", { class: "inner" },
+    tabsList().map(([k, ic, label]) =>
+      h("button", { class: S.tab === k ? "on" : "", onclick: () => setTab(k) }, h("span", { class: "ic" }, ic), label))));
+  const y = window.scrollY;
+  $app.replaceChildren(header, h("main", { class: S.hidden ? "masked" : "" }, view), nav);
+  window.scrollTo(0, y);
+}
+
+function eyeIcon(closed) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", "20"); svg.setAttribute("height", "20");
+  svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+  const paths = ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"];
+  if (closed) paths.push("M3 3l18 18");
+  for (const d of paths) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.append(p); }
+  return svg;
+}
+
+// Texto que se tapa cuando el ojito está cerrado
+const secret = (text) => h("span", { class: "secret" }, text);
+
+function accountSheet() {
+  const p1 = h("input", { class: "input", type: "password", placeholder: "Contraseña nueva (mín. 6)", autocomplete: "new-password" });
+  const close = () => bg.remove();
+  const bg = h("div", { class: "modal-bg", onclick: (e) => e.target === bg && close() },
+    h("div", { class: "modal" },
+      h("h4", null, "Hola, " + S.me.username),
+      h("p", null, S.me.member_id ? "Integrante: " + mName(S.me.member_id) : "Sin integrante vinculado"),
+      h("div", { class: "stack" },
+        p1,
+        h("button", {
+          class: "btn ghost block", onclick: async () => {
+            if (p1.value.length < 6) return toast("Mínimo 6 caracteres", true);
+            const { error } = await sb.auth.updateUser({ password: p1.value });
+            if (error) return fail(error, "No pude cambiar la contraseña");
+            toast("Contraseña actualizada"); close();
+          },
+        }, "Cambiar contraseña"),
+        h("button", { class: "btn danger block", onclick: () => { close(); sb.auth.signOut(); } }, "Cerrar sesión"))));
+  document.body.append(bg);
+}
+
+const yearChips = (current, list, onPick) =>
+  h("div", { class: "chips" }, list.map((y) =>
+    h("button", { class: "chip" + (y === current ? " on" : ""), onclick: () => onPick(y) }, String(y))));
+
+// ---------------------------------------------------------------------------
+// VOTAR
+// ---------------------------------------------------------------------------
+function viewVotar() {
+  const y = S.voteYear;
+  const open = votingOpen(y);
+  const e = edition(y);
+  const cats = catsForYear(y, true);
+  const noms = nominees();
+  const voted = cats.filter((c) => S.myVotes[c.id]).length;
+  const changes = cats.filter((c) => (S.draft[c.id] ?? null) !== (S.myVotes[c.id] ?? null));
+
+  let banner;
+  if (e?.results_published) banner = h("div", { class: "banner pub" }, "🏆 Los ganadores de " + y + " ya se publicaron. Mirá el Histórico.");
+  else if (open) banner = h("div", { class: "banner open" }, "✅ Votación abierta. Podés cambiar tus votos hasta que cierre",
+    e.voting_closes_at ? " (" + fmtDate(e.voting_closes_at) + ")." : ".", h("br"), h("span", { class: "small" }, "Tu voto es anónimo: nadie ve quién votó qué."));
+  else banner = h("div", { class: "banner closed" }, "🔒 La votación de " + y + " está cerrada.");
+
+  return [
+    h("h2", { class: "title" }, "Votar"),
+    yearChips(y, years(), async (yy) => { S.voteYear = yy; await loadMyVotes(yy); render(); }),
+    banner,
+    cats.length ? h("div", { class: "card" },
+      h("div", { class: "row" }, h("span", null, "Tus votos " + y), h("b", null, `${voted} / ${cats.length}`)),
+      h("div", { class: "progress" }, h("i", { style: `width:${cats.length ? (voted / cats.length) * 100 : 0}%` }))) : null,
+    cats.length === 0 ? h("div", { class: "empty" }, "No hay premios para votar en " + y + ".") : null,
+    cats.map((c) => {
+      const val = S.draft[c.id] ?? "";
+      const changed = (S.draft[c.id] ?? null) !== (S.myVotes[c.id] ?? null);
+      return h("div", { class: "card" + (changed ? " changed" : "") },
+        h("div", { class: "cat" }, h("b", null, c.name), h("small", null, c.description || (S.myVotes[c.id] ? "✔ votado" : ""))),
+        open
+          ? h("select", {
+              class: "input", value: String(val),
+              onchange: (ev) => { S.draft[c.id] = ev.target.value ? Number(ev.target.value) : null; render(); },
+            },
+            h("option", { value: "" }, "— Sin voto —"),
+            noms.map((m) => h("option", { value: String(m.id) }, m.name)),
+            // si votó a alguien que después se desactivó, igual lo mostramos
+            val && !noms.some((m) => m.id === val) ? h("option", { value: String(val) }, mName(val)) : null)
+          : h("div", { class: S.myVotes[c.id] ? "" : "muted" }, S.myVotes[c.id] ? ["Tu voto: ", secret(mName(S.myVotes[c.id]))] : "No votaste"));
+    }),
+    open && changes.length
+      ? h("div", { class: "savebar" }, h("button", { class: "btn", disabled: S.saving, onclick: () => saveVotes(y, changes) },
+          S.saving ? "Guardando…" : `Guardar ${changes.length} ${changes.length === 1 ? "cambio" : "cambios"}`))
+      : null,
+  ];
+}
+
+async function saveVotes(y, changes) {
+  S.saving = true; render();
+  const ups = changes.filter((c) => S.draft[c.id]).map((c) => ({
+    year: y, category_id: c.id, nominee_id: S.draft[c.id], voter_id: S.me.user_id,
+  }));
+  const dels = changes.filter((c) => !S.draft[c.id]).map((c) => c.id);
+  try {
+    if (ups.length) {
+      const { error } = await sb.from("votes").upsert(ups, { onConflict: "year,category_id,voter_id" });
+      if (error) throw error;
+    }
+    if (dels.length) {
+      const { error } = await sb.from("votes").delete().eq("year", y).in("category_id", dels);
+      if (error) throw error;
+    }
+    await Promise.all([loadMyVotes(y, true), loadAllMyVotes()]);
+    toast("¡Votos guardados!");
+  } catch (e) {
+    await loadPublic().catch(() => {});
+    fail(e, votingOpen(y) ? "No se pudieron guardar los votos" : "La votación ya cerró");
+  } finally {
+    S.saving = false; render();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// MIS VOTOS (módulo personal, se oculta con el ojito)
+// ---------------------------------------------------------------------------
+function viewMisVotos() {
+  const ys = years().filter((y) => y >= VOTES_FROM_YEAR);
+  const petardo = S.categories.find((c) => c.name === "Petardo de Oro")?.id;
+  const head = [
+    h("h2", { class: "title" }, "Mis votos"),
+    h("div", { class: "banner closed" },
+      S.hidden ? "🙈 Tus votos están ocultos. Tocá el ojito de arriba para verlos." : "👀 Tus votos están visibles. Tocá el ojito para ocultarlos."),
+  ];
+  if (!ys.length) return [head, h("div", { class: "empty" }, "Todavía no hay votaciones desde " + VOTES_FROM_YEAR + ".")];
+
+  return [head, ys.map((y) => {
+    const mine = S.allMyVotes.filter((v) => v.year === y && v.category_id !== petardo);
+    const cats = catsForYear(y).filter((c) => c.id !== petardo && (c.votable || mine.some((v) => v.category_id === c.id)));
+    const pub = isPublished(y);
+    let hits = 0;
+    const lines = cats.map((c) => {
+      const v = mine.find((x) => x.category_id === c.id);
+      const won = pub && v && S.winners.some((w) => w.year === y && w.category_id === c.id && w.member_id === v.nominee_id);
+      if (won) hits++;
+      return h("div", { class: "winner-line" }, h("span", null, c.name),
+        h("span", { class: "who" + (v ? "" : " none") },
+          v ? secret([mName(v.nominee_id), won ? " 🏆" : ""]) : "Sin voto"));
+    });
+    return [
+      h("h3", null, String(y) + (pub ? " · publicado" : votingOpen(y) ? " · votación abierta" : "")),
+      mine.length ? h("div", { class: "card" }, lines) : h("p", { class: "muted" }, "No votaste en " + y + "."),
+      pub && mine.length ? h("p", { class: "muted small" }, `Le pegaste a ${hits} de ${mine.length} ganadores.`) : null,
+    ];
+  })];
+}
+
+// ---------------------------------------------------------------------------
+// HISTÓRICO
+// ---------------------------------------------------------------------------
+function viewHistorico() {
+  return [
+    h("h2", { class: "title" }, "Histórico"),
+    h("div", { class: "seg" }, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking"]].map(([k, l]) =>
+      h("button", { class: S.hist === k ? "on" : "", onclick: () => { S.hist = k; render(); } }, l))),
+    { anio: histPorAnio, premio: histPorPremio, ranking: histRanking }[S.hist](),
+  ];
+}
+
+function histPorAnio() {
+  const y = S.histYear;
+  const e = edition(y);
+  const cats = catsForYear(y);
+  return [
+    yearChips(y, years(), (yy) => { S.histYear = yy; render(); }),
+    e?.venue ? h("p", { class: "muted" }, "📍 Sede: " + e.venue) : null,
+    !isPublished(y)
+      ? h("div", { class: "empty" }, "Los premios " + y + " todavía no se entregaron. 🤫")
+      : h("div", { class: "card" }, cats.map((c) => {
+          const w = winnersOf(y, c.id);
+          return h("div", { class: "winner-line" }, h("span", null, c.name),
+            h("span", { class: "who" + (w.length ? "" : " none") }, w.length ? joinNames(w) : "Desierto"));
+        })),
+  ];
+}
+
+function histPorPremio() {
+  const cats = S.categories.slice().sort((a, b) => a.sort_order - b.sort_order);
+  const cid = S.histCat;
+  const ws = publishedWinners().filter((w) => w.category_id === cid);
+  const pubYears = years().filter((y) => isPublished(y) && S.edCats.some((ec) => ec.year === y && ec.category_id === cid));
+
+  const counts = new Map();
+  for (const w of ws) {
+    const r = counts.get(w.member_id) || { id: w.member_id, n: 0, years: [] };
+    r.n++; r.years.push(w.year); counts.set(w.member_id, r);
+  }
+  const ranking = [...counts.values()].sort((a, b) => b.n - a.n || mName(a.id).localeCompare(mName(b.id)));
+  const never = S.members.filter((m) => m.active && m.nominable && !counts.has(m.id)).sort(byName);
+  let pos = 0, prev = null;
+
+  return [
+    h("div", { class: "chips" }, cats.map((c) =>
+      h("button", { class: "chip" + (c.id === cid ? " on" : ""), onclick: () => { S.histCat = c.id; render(); } }, c.name))),
+    category(cid)?.description ? h("p", { class: "muted" }, category(cid).description) : null,
+    h("h3", null, "Ganadores por año"),
+    h("div", { class: "card" }, pubYears.length ? pubYears.map((y) => {
+      const w = winnersOf(y, cid);
+      return h("div", { class: "winner-line" }, h("span", { class: "year-badge" }, String(y)),
+        h("span", { class: "who" + (w.length ? "" : " none") }, w.length ? joinNames(w) : "Desierto"));
+    }) : h("div", { class: "empty" }, "Sin datos todavía")),
+    h("h3", null, "Quién lo ganó más"),
+    h("div", { class: "card" }, ranking.length ? ranking.map((r) => {
+      if (r.n !== prev) { pos++; prev = r.n; }
+      return h("div", { class: "rank" + (pos === 1 ? " top1" : "") },
+        h("span", { class: "pos" }, String(pos)),
+        h("div", null, h("div", { class: "name" }, mName(r.id) + (member(r.id)?.active ? "" : " (ex)")),
+          h("div", { class: "det" }, r.years.sort().join(" · "))),
+        h("span", { class: "num" }, "×" + r.n));
+    }) : h("div", { class: "empty" }, "Nadie lo ganó todavía")),
+    h("h3", null, "Nunca lo ganaron"),
+    never.length ? h("div", { class: "tags" }, never.map((m) => h("span", { class: "tag" }, m.name)))
+      : h("p", { class: "muted" }, "Todos lo ganaron alguna vez 👀"),
+  ];
+}
+
+function histRanking() {
+  const ws = publishedWinners();
+  const map = new Map();
+  for (const w of ws) {
+    const r = map.get(w.member_id) || { id: w.member_id, n: 0, cats: new Map() };
+    r.n++;
+    const cn = category(w.category_id)?.name ?? "?";
+    r.cats.set(cn, (r.cats.get(cn) || 0) + 1);
+    map.set(w.member_id, r);
+  }
+  const rows = [...map.values()].sort((a, b) => b.n - a.n || mName(a.id).localeCompare(mName(b.id)));
+  const zero = S.members.filter((m) => m.nominable && m.active && !map.has(m.id)).sort(byName);
+  let pos = 0, prev = null;
+  return [
+    h("p", { class: "muted small" }, "Total de premios ganados, todas las categorías y todos los años."),
+    h("div", { class: "card" }, rows.map((r) => {
+      if (r.n !== prev) { pos++; prev = r.n; }
+      return h("div", { class: "rank" + (pos === 1 ? " top1" : "") },
+        h("span", { class: "pos" }, String(pos)),
+        h("div", null, h("div", { class: "name" }, mName(r.id) + (member(r.id)?.active ? "" : " (ex)")),
+          h("div", { class: "det" }, [...r.cats].sort((a, b) => b[1] - a[1]).map(([c, n]) => n > 1 ? `${c} ×${n}` : c).join(" · "))),
+        h("span", { class: "num" }, String(r.n)));
+    })),
+    zero.length ? [h("h3", null, "Todavía sin premio"), h("div", { class: "tags" }, zero.map((m) => h("span", { class: "tag" }, m.name)))] : null,
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// RESULTADOS (solo presentadores del año)
+// ---------------------------------------------------------------------------
+async function fetchResults() {
+  if (!S.resYear) return;
+  const { data, error } = await sb.rpc("get_results", { p_year: S.resYear });
+  if (error) { S.results = { error: error.message }; }
+  else S.results = { ...data, year: S.resYear, at: new Date() };
+  if (S.tab === "resultados") render();
+}
+function startResultsPolling() {
+  stopResultsPolling();
+  fetchResults();
+  S.resTimer = setInterval(() => { if (!document.hidden) fetchResults(); }, 4000);
+}
+function stopResultsPolling() { clearInterval(S.resTimer); S.resTimer = null; }
+
+function viewResultados() {
+  const y = S.resYear;
+  const presYears = [...S.presenterYears].sort((a, b) => b - a);
+  const r = S.results?.year === y ? S.results : null;
+  const e = edition(y);
+  const head = [
+    h("h2", { class: "title" }, "Resultados"),
+    presYears.length > 1 ? yearChips(y, presYears, (yy) => { S.resYear = yy; S.results = null; fetchResults(); render(); }) : null,
+    h("div", { class: "banner pub" }, "🎤 Solo los presentadores de " + y + " ven esta pantalla."),
+  ];
+  if (!r) return [head, h("div", { class: "empty" }, "Cargando…")];
+  if (r.error) return [head, h("div", { class: "empty" }, r.error)];
+
+  const counts = r.counts || [];
+  const pct = r.eligible ? Math.round((r.voters / r.eligible) * 100) : 0;
+  return [
+    head,
+    h("div", { class: "card" },
+      h("div", { class: "row" }, h("span", { class: "live" }, "EN VIVO"), h("span", { class: "muted small" }, votingOpen(y) ? "Votación abierta" : "Votación cerrada")),
+      h("div", { class: "row", style: "margin-top:10px" },
+        h("div", null, h("div", { class: "big-num" }, `${r.voters}/${r.eligible}`),
+          h("div", { class: "muted small" }, `ya votaron · ${r.registered ?? "?"} con cuenta`)),
+        h("div", { class: "big-num" }, pct + "%")),
+      h("div", { class: "progress" }, h("i", { style: `width:${pct}%` }))),
+
+    h("div", { class: "seg", style: "margin-top:14px" },
+      h("button", { class: S.reveal ? "" : "on", onclick: () => { S.reveal = false; render(); } }, "Todo en vivo"),
+      h("button", { class: S.reveal ? "on" : "", onclick: () => { S.reveal = true; S.revealShown = false; render(); } }, "Uno por uno")),
+
+    S.reveal ? revealView(y, counts) : catsForYear(y).map((c) => resultCard(y, c, counts)),
+
+    h("div", { class: "stack", style: "margin-top:16px" },
+      e?.results_published
+        ? h("button", { class: "btn ghost block", onclick: async () => {
+            if (!(await confirmModal("Ocultar ganadores", `Los ganadores de ${y} dejan de verse en el Histórico.`, "Ocultar"))) return;
+            const { error } = await sb.rpc("unpublish_results", { p_year: y });
+            if (error) return fail(error);
+            await loadPublic(); toast("Resultados ocultos"); render();
+          } }, "Ocultar ganadores")
+        : h("button", { class: "btn block", onclick: async () => {
+            if (!(await confirmModal("Publicar ganadores " + y,
+              "Se cierra la votación y el más votado de cada premio pasa al Histórico (empates = ganan todos). Los premios que no se votan quedan como los cargaste.", "Publicar"))) return;
+            const { error } = await sb.rpc("publish_results", { p_year: y });
+            if (error) return fail(error, "No se pudo publicar");
+            await loadPublic(); toast("🏆 ¡Ganadores publicados!"); render();
+          } }, "🏆 Publicar ganadores"),
+      h("p", { class: "muted small" }, "Actualizado " + r.at.toLocaleTimeString("es-AR"))),
+  ];
+}
+
+function resultCard(y, c, counts, big = false) {
+  if (!c.votable) return winnerPicker(y, c, "Se define en la entrega");
+  const rows = counts.filter((x) => x.category_id === c.id).sort((a, b) => b.votes - a.votes || mName(a.member_id).localeCompare(mName(b.member_id)));
+  const total = rows.reduce((s, x) => s + x.votes, 0);
+  const max = rows[0]?.votes || 0;
+  return h("div", { class: "card" + (big ? " big" : "") },
+    h("div", { class: "cat" }, h("b", null, c.name), h("small", null, total + " votos")),
+    rows.length ? rows.map((x) => h("div", { class: "bar-row" + (x.votes === max ? " lead" : "") },
+      h("div", { class: "lbl" }, h("b", null, (x.votes === max ? "🏆 " : "") + mName(x.member_id)), h("span", { class: "muted" }, `${x.votes} · ${Math.round((x.votes / total) * 100)}%`)),
+      h("div", { class: "bar" }, h("i", { style: `width:${(x.votes / max) * 100}%` }))))
+      : h("p", { class: "muted small" }, "Sin votos todavía"));
+}
+
+// Modo presentación: un premio por pantalla, se revela con un botón
+function revealView(y, counts) {
+  const cats = catsForYear(y);
+  if (!cats.length) return h("div", { class: "empty" }, "Sin premios");
+  S.revealIdx = Math.min(Math.max(S.revealIdx, 0), cats.length - 1);
+  const c = cats[S.revealIdx];
+  const go = (d) => { S.revealIdx += d; S.revealShown = false; render(); };
+  return [
+    h("div", { class: "row", style: "margin-bottom:10px" },
+      h("button", { class: "btn ghost small", disabled: S.revealIdx === 0, onclick: () => go(-1) }, "◀ Anterior"),
+      h("span", { class: "muted small" }, `${S.revealIdx + 1} / ${cats.length}`),
+      h("button", { class: "btn ghost small", disabled: S.revealIdx === cats.length - 1, onclick: () => go(1) }, "Siguiente ▶")),
+    !c.votable || S.revealShown
+      ? resultCard(y, c, counts, true)
+      : h("div", { class: "card big reveal-cover" },
+          h("div", { class: "reveal-title" }, c.name),
+          c.description ? h("p", { class: "muted" }, c.description) : null,
+          h("p", { class: "muted small" }, counts.filter((x) => x.category_id === c.id).reduce((s, x) => s + x.votes, 0) + " votos"),
+          h("button", { class: "btn block", onclick: () => { S.revealShown = true; render(); } }, "🥁 Revelar")),
+  ];
+}
+
+// Selector de ganadores a mano (premios no votables o corrección de histórico)
+function winnerPicker(y, c, subtitle) {
+  const current = new Set(S.winners.filter((w) => w.year === y && w.category_id === c.id).map((w) => w.member_id));
+  const pool = S.members.filter((m) => m.active || current.has(m.id)).sort(byName);
+  return h("div", { class: "card" },
+    h("div", { class: "cat" }, h("b", null, c.name), h("small", null, subtitle || "")),
+    h("div", { class: "pick" }, pool.map((m) =>
+      h("button", {
+        class: current.has(m.id) ? "on" : "",
+        onclick: async () => {
+          const q = current.has(m.id)
+            ? sb.from("winners").delete().match({ year: y, category_id: c.id, member_id: m.id })
+            : sb.from("winners").insert({ year: y, category_id: c.id, member_id: m.id });
+          const { error } = await q;
+          if (error) return fail(error, "No se pudo guardar");
+          await loadPublic(); render();
+        },
+      }, m.name))));
+}
+
+// ---------------------------------------------------------------------------
+// ADMIN
+// ---------------------------------------------------------------------------
+async function loadAdminExtras() {
+  if (!S.me?.is_admin) return;
+  const [p, st] = await Promise.all([
+    sb.from("profiles").select("*").order("username"),
+    sb.from("app_settings").select("*").eq("id", 1).maybeSingle(),
+  ]);
+  if (!p.error) S.adminProfiles = p.data;
+  if (!st.error) S.adminSettings = st.data;
+}
+
+async function run(q, okMsg) {
+  const { error } = await q;
+  if (error) { fail(error, "No se pudo guardar"); return false; }
+  await loadPublic();
+  if (okMsg) toast(okMsg);
+  render();
+  return true;
+}
+
+function toggle(checked, onChange) {
+  return h("label", { class: "toggle" },
+    h("input", { type: "checkbox", checked, onchange: (e) => onChange(e.target.checked) }), h("span"));
+}
+
+function viewAdmin() {
+  const secs = [["ediciones", "Ediciones"], ["usuarios", "Usuarios"], ["premios", "Premios"], ["integrantes", "Gente"], ["presentadores", "Presentan"], ["ganadores", "Ganadores"]];
+  return [
+    h("h2", { class: "title" }, "Admin"),
+    h("div", { class: "chips" }, secs.map(([k, l]) =>
+      h("button", { class: "chip" + (S.adminSec === k ? " on" : ""), onclick: () => { S.adminSec = k; render(); } }, l))),
+    { ediciones: adminEdiciones, usuarios: adminUsuarios, premios: adminPremios, integrantes: adminIntegrantes, presentadores: adminPresentadores, ganadores: adminGanadores }[S.adminSec](),
+  ];
+}
+
+function promptModal(title, text, placeholder, okLabel = "Guardar") {
+  return new Promise((resolve) => {
+    const input = h("input", { class: "input", placeholder, style: "margin-bottom:14px" });
+    const close = (v) => { bg.remove(); resolve(v); };
+    const bg = h("div", { class: "modal-bg", onclick: (e) => e.target === bg && close(null) },
+      h("div", { class: "modal" }, h("h4", null, title), h("p", null, text), input,
+        h("div", { class: "actions" },
+          h("button", { class: "btn ghost", onclick: () => close(null) }, "Cancelar"),
+          h("button", { class: "btn", onclick: () => close(input.value.trim()) }, okLabel))));
+    document.body.append(bg);
+    input.focus();
+  });
+}
+
+function adminUsuarios() {
+  const st = S.adminSettings;
+  const withAccount = new Set(S.adminProfiles.map((p) => p.member_id));
+  const missing = S.members.filter((m) => m.active && !withAccount.has(m.id)).sort(byName);
+  return [
+    h("div", { class: "card" },
+      h("div", { class: "cat" }, h("b", null, "Código del grupo"), h("small", null, "lo piden al registrarse")),
+      h("div", { class: "form-inline" },
+        h("input", { class: "input", value: st?.group_code || "", onchange: (e) => {
+          const v = e.target.value.trim();
+          if (v.length < 4) return toast("Mínimo 4 caracteres", true);
+          sb.from("app_settings").update({ group_code: v }).eq("id", 1).then(({ error }) => {
+            if (error) return fail(error);
+            S.adminSettings = { ...st, group_code: v }; toast("Código actualizado");
+          });
+        } }))),
+    h("h3", null, `Con cuenta (${S.adminProfiles.length})`),
+    h("div", { class: "card" }, S.adminProfiles.length ? S.adminProfiles.map((p) =>
+      h("div", { class: "row", style: "padding:6px 0" },
+        h("div", null, h("b", null, mName(p.member_id)), h("div", { class: "muted small" }, "usuario: " + p.username + (p.is_admin ? " · admin" : ""))),
+        h("div", { class: "row", style: "gap:6px" },
+          h("button", { class: "btn ghost small", onclick: async () => {
+            const pw = await promptModal("Nueva contraseña para " + p.username, "Pasásela por privado. Después la puede cambiar desde Cuenta.", "Mínimo 6 caracteres", "Resetear");
+            if (pw == null) return;
+            if (pw.length < 6) return toast("Mínimo 6 caracteres", true);
+            const { error } = await sb.rpc("admin_reset_password", { p_user: p.user_id, p_password: pw });
+            if (error) return fail(error, "No se pudo resetear");
+            toast("Contraseña de " + p.username + " cambiada");
+          } }, "🔑"),
+          p.user_id === S.me.user_id ? null : h("button", { class: "btn danger small", onclick: async () => {
+            if (!(await confirmModal("Desvincular a " + p.username, "La cuenta queda sin integrante y " + mName(p.member_id) + " se libera para registrarse de nuevo. Sus votos de este año se mantienen.", "Desvincular", true))) return;
+            const { error } = await sb.from("profiles").delete().eq("user_id", p.user_id);
+            if (error) return fail(error);
+            await loadAdminExtras(); render(); toast("Desvinculado");
+          } }, "✕")))) : h("p", { class: "muted" }, "Nadie se registró todavía.")),
+    h("h3", null, `Sin cuenta todavía (${missing.length})`),
+    missing.length ? h("div", { class: "tags" }, missing.map((m) => h("span", { class: "tag" }, m.name))) : h("p", { class: "muted" }, "¡Están todos! 🎉"),
+  ];
+}
+
+function adminEdiciones() {
+  const newYear = h("input", { class: "input", type: "number", placeholder: "Año (ej. " + (Math.max(...years(), 2025) + 1) + ")" });
+  return [
+    h("div", { class: "card" },
+      h("div", { class: "cat" }, h("b", null, "Nueva edición")),
+      h("div", { class: "form-inline" }, newYear,
+        h("button", { class: "btn small", onclick: async () => {
+          const y = Number(newYear.value);
+          if (!y || edition(y)) return toast("Año inválido o ya existe", true);
+          const prevYear = years()[0];
+          const { error } = await sb.from("editions").insert({ year: y });
+          if (error) return fail(error);
+          const rows = S.categories.map((c) => {
+            const prev = S.edCats.find((ec) => ec.year === prevYear && ec.category_id === c.id);
+            return { year: y, category_id: c.id, votable: prev ? prev.votable : true };
+          });
+          if (rows.length) await sb.from("edition_categories").insert(rows);
+          S.adminYear = y;
+          await run(Promise.resolve({}), "Edición " + y + " creada");
+        } }, "Crear")),
+      h("p", { class: "muted small" }, "Copia los premios del último año. Después ajustás en Premios.")),
+
+    years().map((y) => {
+      const e = edition(y);
+      const venue = h("input", { class: "input", value: e.venue || "", placeholder: "Sede",
+        onchange: (ev) => run(sb.from("editions").update({ venue: ev.target.value || null }).eq("year", y), "Sede guardada") });
+      const closes = h("input", { class: "input", type: "datetime-local",
+        value: e.voting_closes_at ? toLocalInput(e.voting_closes_at) : "",
+        onchange: (ev) => run(sb.from("editions").update({ voting_closes_at: ev.target.value ? new Date(ev.target.value).toISOString() : null }).eq("year", y), "Cierre guardado") });
+      return h("div", { class: "card" },
+        h("div", { class: "cat" }, h("b", null, String(y)),
+          h("small", null, e.results_published ? "🏆 Publicada" : votingOpen(y) ? "🟢 Votando" : "Cerrada")),
+        h("div", { class: "stack" },
+          venue,
+          h("div", { class: "row" }, h("span", null, "Votación abierta"),
+            toggle(e.voting_open, async (v) => {
+              if (v && e.results_published) return toast("Primero ocultá los ganadores en Resultados", true), render();
+              run(sb.from("editions").update({ voting_open: v }).eq("year", y), v ? "Votación abierta 🟢" : "Votación cerrada 🔒");
+            })),
+          h("label", { class: "fld" }, "Cierre automático (opcional)", closes)));
+    }),
+  ];
+}
+const toLocalInput = (iso) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+function adminPremios() {
+  const y = S.adminYear;
+  const name = h("input", { class: "input", placeholder: "Nombre del premio nuevo" });
+  const all = S.categories.slice().sort((a, b) => a.sort_order - b.sort_order);
+  return [
+    yearChips(y, years(), (yy) => { S.adminYear = yy; render(); }),
+    h("p", { class: "muted small" }, "“En " + y + "” = el premio existe ese año. “Se vota” = aparece en Votar (si no, se carga a mano en Resultados/Ganadores)."),
+    all.map((c) => {
+      const ec = S.edCats.find((x) => x.year === y && x.category_id === c.id);
+      return h("div", { class: "card" },
+        h("div", { class: "cat" }, h("b", null, c.name), h("small", null, c.description || "")),
+        h("div", { class: "row" }, h("span", null, "En " + y), toggle(!!ec, async (v) => {
+          if (v) return run(sb.from("edition_categories").insert({ year: y, category_id: c.id, votable: true }));
+          if (!(await confirmModal("Sacar " + c.name + " de " + y, "Se borran los votos y ganadores de ese premio en " + y + ".", "Sacar", true))) return render();
+          run(sb.from("edition_categories").delete().match({ year: y, category_id: c.id }));
+        })),
+        ec ? h("div", { class: "row" }, h("span", null, "Se vota en la app"),
+          toggle(ec.votable, (v) => run(sb.from("edition_categories").update({ votable: v }).match({ year: y, category_id: c.id })))) : null);
+    }),
+    h("div", { class: "card" },
+      h("div", { class: "cat" }, h("b", null, "Premio nuevo")),
+      h("div", { class: "form-inline" }, name, h("button", { class: "btn small", onclick: async () => {
+        const n = name.value.trim();
+        if (!n) return;
+        const maxOrder = Math.max(0, ...S.categories.map((c) => c.sort_order));
+        const { data, error } = await sb.from("categories").insert({ name: n, sort_order: maxOrder + 1 }).select().single();
+        if (error) return fail(error, "No se pudo crear (¿ya existe?)");
+        await run(sb.from("edition_categories").insert({ year: y, category_id: data.id, votable: true }), "Premio creado");
+      } }, "Agregar"))),
+  ];
+}
+
+function adminIntegrantes() {
+  const name = h("input", { class: "input", placeholder: "Nombre" });
+  return [
+    h("div", { class: "card" },
+      h("div", { class: "cat" }, h("b", null, "Sumar integrante")),
+      h("div", { class: "form-inline" }, name, h("button", { class: "btn small", onclick: () => {
+        const n = name.value.trim(); if (!n) return;
+        run(sb.from("members").insert({ name: n }), n + " agregado");
+      } }, "Agregar")),
+      h("p", { class: "muted small" }, "Después se registra solo desde la app con el código del grupo.")),
+    S.members.slice().sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name)).map((m) =>
+      h("div", { class: "card" },
+        h("div", { class: "cat" }, h("b", null, m.name), h("small", null, m.active ? "" : "ex integrante")),
+        h("input", { class: "input", style: "margin-bottom:10px", value: m.aka || "", placeholder: "Otros nombres (ej. Nachito)",
+          onchange: (e) => run(sb.from("members").update({ aka: e.target.value.trim() || null }).eq("id", m.id), "Guardado") }),
+        h("div", { class: "row" }, h("span", null, "Está en el grupo"), toggle(m.active, (v) => run(sb.from("members").update({ active: v }).eq("id", m.id)))),
+        h("div", { class: "row" }, h("span", null, "Se lo puede votar"), toggle(m.nominable, (v) => run(sb.from("members").update({ nominable: v }).eq("id", m.id)))))),
+  ];
+}
+
+function adminPresentadores() {
+  const y = S.adminYear;
+  const set = new Set(S.presenters.filter((p) => p.year === y).map((p) => p.member_id));
+  return [
+    yearChips(y, years(), (yy) => { S.adminYear = yy; render(); }),
+    h("p", { class: "muted small" }, "Los presentadores de " + y + " son los únicos que ven los resultados en vivo de ese año. También votan y se los puede votar."),
+    h("div", { class: "card" }, S.members.filter((m) => m.active).sort(byName).map((m) =>
+      h("div", { class: "row" }, h("span", null, m.name),
+        toggle(set.has(m.id), async (v) => {
+          const q = v ? sb.from("presenters").insert({ year: y, member_id: m.id })
+                      : sb.from("presenters").delete().match({ year: y, member_id: m.id });
+          const { error } = await q;
+          if (error) return fail(error);
+          await Promise.all([loadPublic(), loadMe()]);
+          render();
+        })))),
+  ];
+}
+
+function adminGanadores() {
+  const y = S.adminYear;
+  return [
+    yearChips(y, years(), (yy) => { S.adminYear = yy; render(); }),
+    h("p", { class: "muted small" }, "Corregí ganadores a mano (histórico, empates, premios que no se votan). Tocá un nombre para marcarlo o desmarcarlo."),
+    catsForYear(y).map((c) => winnerPicker(y, c, c.votable ? "votado" : "a mano")),
+  ];
+}
+
+boot();
