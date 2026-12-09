@@ -333,6 +333,7 @@ insert into public.members (name, aka, active, nominable) values
   ('Machi', null, true, true), ('Marcos', null, true, true),
   ('Mateo', null, true, true), ('Nacho', 'Nachito', true, true),
   ('Paipe', null, true, true), ('Waton', null, true, true),
+  ('Peño', null, true, true),
   ('Mati De Salas', null, false, false)      -- ya no está en el grupo
 on conflict (name) do nothing;
 
