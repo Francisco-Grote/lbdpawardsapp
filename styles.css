@@ -216,3 +216,12 @@ main.masked select.input:not(:focus) { color: transparent; text-shadow: 0 0 10px
 .card.big .cat b { font-size: 24px; }
 .reveal-cover { text-align: center; min-height: 260px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .reveal-title { font-family: "Bebas Neue", Impact, sans-serif; font-size: 52px; letter-spacing: 2px; color: var(--gold2); line-height: 1; }
+
+/* Beer pong */
+.bp-side { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); }
+.bp-side.won { border-color: var(--gold); }
+.bp-score { font-family: "Bebas Neue", Impact, sans-serif; font-size: 34px; color: var(--gold2); line-height: 1; }
+.bp-vs { text-align: center; color: var(--muted); font-size: 12px; margin: 6px 0; letter-spacing: 2px; }
+.bp-step { margin-top: 8px; }
+.bp-step .btn.small { min-width: 44px; min-height: 40px; font-size: 18px; padding: 4px 10px; }
+.bp-n { min-width: 24px; text-align: center; font-size: 18px; }
