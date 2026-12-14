@@ -674,33 +674,22 @@ function bpBracket(y) {
   const cmp = (p, q) => q.pg - p.pg || q.vf - p.vf || (q.vf - q.vc) - (p.vf - p.vc) || p.label.localeCompare(q.label);
   const tables = [...groups.keys()].sort().map((name) => ({ name, rows: [...groups.get(name).values()].sort(cmp) }));
   const groupsDone = groupMs.length > 0 && groupMs.every((m) => m.winner);
-  let firsts = [], seconds = [], thirds = [];
-  if (groupsDone && tables.length === 2) {
-    firsts = tables.map((t) => t.rows[0]).sort(cmp);
-    seconds = tables.map((t) => t.rows[1]).sort(cmp);
-    thirds = tables.flatMap((t) => t.rows.slice(2));
-  }
+  const groupDone = (name) => { const gm = groupMs.filter((m) => m.stage === name); return gm.length > 0 && gm.every((m) => m.winner); };
+  // Los cruces se arman con las etiquetas: "1° A" = primero del Grupo A, "Gan. Cuartos 1" = ganador de ese partido
   const resolved = new Map();
-  const byStage = (s) => ms.find((x) => x.stage === s);
-  const winnerOf = (m) => { const r = m && resolved.get(m.id); return m?.winner && r ? r[m.winner] : []; };
+  const winnerOf = (stage) => { const m = ms.find((x) => x.stage === stage); const r = m && resolved.get(m.id); return m?.winner && r ? r[m.winner] : []; };
+  const fromLabel = (label) => {
+    let mm = /^(\d+)° ([A-Z])$/.exec(label || "");
+    if (mm) { const t = tables.find((x) => x.name === "Grupo " + mm[2]); return t && groupDone(t.name) ? (t.rows[Number(mm[1]) - 1]?.ids || []) : []; }
+    mm = /^Gan\. (.+)$/.exec(label || "");
+    return mm ? winnerOf(mm[1]) : [];
+  };
   for (const m of ms) {
-    let a = m.team_a, b = m.team_b;
-    if (!isGroup(m)) {
-      let da = [], db = [];
-      if (groupsDone && m.stage === "Repechaje") {
-        da = seconds[1]?.ids || [];
-        db = cfg.comodin_id && cfg.partner_id ? [cfg.comodin_id, cfg.partner_id] : [];
-      }
-      if (groupsDone && m.stage === "Semi 1") { da = firsts[0]?.ids || []; db = winnerOf(byStage("Repechaje")); }
-      if (groupsDone && m.stage === "Semi 2") { da = firsts[1]?.ids || []; db = seconds[0]?.ids || []; }
-      if (m.stage === "Final") { da = winnerOf(byStage("Semi 1")); db = winnerOf(byStage("Semi 2")); }
-      a = m.team_a.length ? m.team_a : da;
-      b = m.team_b.length ? m.team_b : db;
-    }
+    const a = m.team_a.length || isGroup(m) ? m.team_a : fromLabel(m.label_a);
+    const b = m.team_b.length || isGroup(m) ? m.team_b : fromLabel(m.label_b);
     resolved.set(m.id, { a, b });
   }
-  const eliminated = thirds.flatMap((t) => t.ids);
-  return { ms, cfg, tables, groupsDone, eliminated, resolved };
+  return { ms, cfg, tables, groupsDone, eliminated: [], resolved };
 }
 const bpReady = (r) => r.a.length > 0 && r.b.length > 0;
 const bpMatchTitle = (m, r) => bpTeamName(r.a, m.label_a) + " vs " + bpTeamName(r.b, m.label_b);
@@ -757,7 +746,7 @@ function bpVivo(y, B, can) {
       h("button", { class: "btn ghost small", disabled: idx <= 0, onclick: () => { S.bpLiveId = B.ms[idx - 1].id; render(); } }, "◀"),
       h("div", { style: "text-align:center" }, h("b", null, m.stage), h("div", { class: "muted small" }, `Partido ${idx + 1} de ${B.ms.length}` + (m.starts_at ? " · " + m.starts_at : ""))),
       h("button", { class: "btn ghost small", disabled: idx >= B.ms.length - 1, onclick: () => { S.bpLiveId = B.ms[idx + 1].id; render(); } }, "▶")),
-    !bpReady(r) ? h("div", { class: "banner closed" }, "Este cruce se arma solo cuando se terminan los partidos anteriores.") : null,
+    !bpReady(r) ? h("div", { class: "banner closed" }, "Este cruce se arma solo cuando termina su grupo o el partido anterior.") : null,
     h("div", { class: "lv-board" }, team("a", r.a, m.label_a, ca), h("div", { class: "lv-vs" }, "VS"), team("b", r.b, m.label_b, cb)),
     can && bpReady(r) && !m.winner ? h("p", { class: "muted small", style: "text-align:center;margin:8px 0" }, "Tocá el nombre del que embocó para sumarle un vaso.") : null,
     can && last ? h("button", { class: "btn ghost block", style: "margin-top:8px", onclick: bpUndo },
@@ -888,7 +877,7 @@ function bpLlaves(y, B, can) {
     h("h3", null, "Fase de grupos"),
     B.ms.filter(isGroup).map(row),
     h("h3", null, "Eliminación"),
-    !B.groupsDone ? h("p", { class: "muted small" }, "Los cruces se arman solos cuando terminan los grupos: el peor 2° juega el repechaje contra el comodín, y después semis y final.") : null,
+    !B.groupsDone ? h("p", { class: "muted small" }, "Pasan los 2 primeros de cada grupo a cuartos. Cada cruce se arma solo cuando termina su grupo o el partido anterior.") : null,
     bpPartnerCard(y, B, can),
     B.ms.filter((m) => !isGroup(m)).map(row),
     S.me?.is_admin ? bpScorersCard(y) : null,
@@ -928,12 +917,12 @@ function bpGrupos(y, B) {
     B.tables.map((t) => [
       h("h3", null, t.name),
       h("div", { class: "card" },
-        h("div", { class: "gt gt-head" }, h("span", null, "Pareja"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Vasos")),
+        h("div", { class: "gt gt-head" }, h("span", null, "Jugador"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Vasos")),
         t.rows.map((r, i) => h("div", { class: "gt" + (i < 2 && r.pj ? " qual" : "") },
           h("span", null, h("b", null, bpTeamName(r.ids, r.label)), h("small", { class: "muted" }, " " + r.label)),
           h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, `${r.vf}-${r.vc}`)))),
     ]),
-    h("p", { class: "muted small" }, "PJ jugados · PG ganados · Vasos a favor-en contra. Ordena por ganados y después vasos a favor. Pasan los 2 primeros; el peor 2° va al repechaje."),
+    h("p", { class: "muted small" }, "PJ jugados · PG ganados · Vasos a favor-en contra. Ordena por ganados y después vasos a favor. Pasan los 2 primeros de cada grupo a cuartos."),
     B.cfg.comodin_id ? h("p", { class: "muted small" }, "Comodín: " + mName(B.cfg.comodin_id) + ".") : null,
   ];
 }
