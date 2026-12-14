@@ -106,3 +106,28 @@ on conflict (year, sort_order) do nothing;
 insert into public.bp_scorers (year, member_id)
 select 2026, id from public.members where name = 'Alejo'
 on conflict do nothing;
+
+-- ---------------------------------------------------------------------
+-- Comodín del torneo y compañero que elige para el repechaje (llave automática)
+-- ---------------------------------------------------------------------
+create table if not exists public.bp_config (
+  year        int primary key references public.editions(year) on delete cascade,
+  comodin_id  int references public.members(id),
+  partner_id  int references public.members(id)
+);
+alter table public.bp_config enable row level security;
+drop policy if exists bp_config_read on public.bp_config;
+create policy bp_config_read on public.bp_config for select to authenticated using (public.has_profile());
+drop policy if exists bp_config_write on public.bp_config;
+create policy bp_config_write on public.bp_config for update to authenticated
+  using (public.bp_can_score(year)) with check (public.bp_can_score(year));
+drop policy if exists bp_config_admin on public.bp_config;
+create policy bp_config_admin on public.bp_config for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+do $$ begin
+  alter publication supabase_realtime add table public.bp_config;
+exception when duplicate_object then null; end $$;
+insert into public.bp_config (year, comodin_id)
+select 2026, id from public.members where name = 'Alejo'
+on conflict (year) do nothing;
+update public.bp_matches set label_b = 'Comodín + compañero' where year = 2026 and stage = 'Repechaje';

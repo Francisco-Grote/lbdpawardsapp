@@ -69,7 +69,7 @@ const S = {
   resYear: null, results: null, resTimer: null, reveal: false, revealIdx: 0, revealShown: false,
   adminSec: "ediciones", adminYear: null, adminProfiles: [], adminSettings: null,
   allMyVotes: [],
-  bpYear: 2026, bpSec: "mvp", bpMatches: [], bpShots: [], bpScorers: [],
+  bpYear: 2026, bpSec: "vivo", hoySec: "agenda", bpLiveId: null, bpUndo: [], bpMatches: [], bpShots: [], bpScorers: [], bpConfig: [],
   hidden: (() => { try { return localStorage.getItem("lbdp-hidden") !== "0"; } catch { return true; } })(),
 };
 const VOTES_FROM_YEAR = 2026; // "Mis votos" arranca acá
@@ -123,13 +123,15 @@ async function loadPublic() {
 }
 
 async function loadBeerPong() {
-  const [bm, bs, bsc] = await Promise.all([
+  const [bm, bs, bsc, bc] = await Promise.all([
     sb.from("bp_matches").select("*").order("sort_order"),
     sb.from("bp_shots").select("*"),
     sb.from("bp_scorers").select("*"),
+    sb.from("bp_config").select("*"),
   ]);
-  if (bm.error || bs.error || bsc.error) { console.error(bm.error || bs.error || bsc.error); return; }
-  S.bpMatches = bm.data; S.bpShots = bs.data; S.bpScorers = bsc.data;
+  const err = bm.error || bs.error || bsc.error || bc.error;
+  if (err) { console.error(err); return; }
+  S.bpMatches = bm.data; S.bpShots = bs.data; S.bpScorers = bsc.data; S.bpConfig = bc.data;
 }
 
 async function loadMe() {
@@ -162,7 +164,7 @@ let rtTimer, rtChannel;
 function subscribeRealtime() {
   if (rtChannel) sb.removeChannel(rtChannel);
   const ch = (rtChannel = sb.channel("lbdp-public"));
-  for (const table of ["editions", "edition_categories", "winners", "members", "categories", "presenters", "bp_matches", "bp_shots", "bp_scorers"]) {
+  for (const table of ["editions", "edition_categories", "winners", "members", "categories", "presenters", "bp_matches", "bp_shots", "bp_scorers", "bp_config"]) {
     ch.on("postgres_changes", { event: "*", schema: "public", table }, () => {
       clearTimeout(rtTimer);
       rtTimer = setTimeout(async () => {
@@ -191,7 +193,7 @@ async function boot() {
     if (was !== !!session) start();
   });
   start();
-  setInterval(() => { if (S.tab === "votar" && S.me) render(); }, 30000); // cierre automático por fecha
+  setInterval(() => { if ((S.tab === "votar" || (S.tab === "hoy" && S.hoySec === "agenda")) && S.me) render(); }, 30000); // cierre automático por fecha
 }
 
 async function start() {
@@ -212,11 +214,13 @@ async function start() {
   S.histCat = S.histCat ?? S.categories.slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.id;
   S.resYear = S.resYear ?? [...S.presenterYears].sort((a, b) => b - a)[0] ?? null;
   S.adminYear = S.adminYear ?? ys[0];
+  if (!S.tabPicked && daysToEvent() === 0) { S.tab = "hoy"; const n = new Date(); S.hoySec = n >= dayTime("15:30") && n < dayTime("17:45") ? "beerpong" : "agenda"; }
   subscribeRealtime();
   await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes()]);
   render();
 }
 
+const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
 const logo = () => h("div", { class: "logo" }, "LBDP", h("span", null, "AWARDS"));
 
 function renderLogin(mode = "login") {
@@ -300,15 +304,14 @@ async function renderClaim() {
 // Layout
 // ---------------------------------------------------------------------------
 function tabsList() {
-  const t = [["votar", "🗳️", "Votar"], ["misvotos", "👤", "Mis votos"], ["historico", "🏆", "Histórico"]];
-  if (S.bpMatches.length) t.push(["beerpong", "🍺", "Beer pong"]);
+  const t = [["hoy", "🎉", "LBDP Day"], ["votar", "🗳️", "Votar"], ["misvotos", "👤", "Mis votos"], ["historico", "🏆", "Histórico"]];
   if (S.presenterYears.size) t.push(["resultados", "📊", "Resultados"]);
   if (S.me?.is_admin) t.push(["admin", "⚙️", "Admin"]);
   return t;
 }
 
 function setTab(tab) {
-  S.tab = tab;
+  S.tab = tab; S.tabPicked = true;
   if (tab === "resultados") startResultsPolling(); else stopResultsPolling();
   if (tab === "admin") loadAdminExtras().then(render);
   render();
@@ -318,7 +321,7 @@ function setTab(tab) {
 function render() {
   if (!S.me) return;
   if (!tabsList().some(([k]) => k === S.tab)) S.tab = "votar";
-  const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, beerpong: viewBeerPong, resultados: viewResultados, admin: viewAdmin }[S.tab]();
+  const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin }[S.tab]();
   const header = h("header", { class: "top" },
     h("div", { class: "brand" }, "LBDP AWARDS", h("small", null, S.me.username + " · " + mName(S.me.member_id))),
     h("div", { class: "row", style: "gap:8px" },
@@ -394,7 +397,7 @@ function viewVotar() {
   else banner = h("div", { class: "banner closed" }, "🔒 La votación de " + y + " está cerrada.");
 
   return [
-    h("h2", { class: "title" }, "Votar"),
+    pageHead("Votar", "Elegí a quién le das cada premio y tocá Guardar. Podés cambiarlo hasta que cierre la votación."),
     yearChips(y, years(), async (yy) => { S.voteYear = yy; await loadMyVotes(yy); render(); }),
     banner,
     cats.length ? h("div", { class: "card" },
@@ -456,7 +459,7 @@ function viewMisVotos() {
   const ys = years().filter((y) => y >= VOTES_FROM_YEAR);
   const petardo = S.categories.find((c) => c.name === "Petardo de Oro")?.id;
   const head = [
-    h("h2", { class: "title" }, "Mis votos"),
+    pageHead("Mis votos", "Lo que votaste vos. Nadie más lo ve."),
     h("div", { class: "banner closed" },
       S.hidden ? "🙈 Tus votos están ocultos. Tocá el ojito de arriba para verlos." : "👀 Tus votos están visibles. Tocá el ojito para ocultarlos."),
   ];
@@ -488,7 +491,7 @@ function viewMisVotos() {
 // ---------------------------------------------------------------------------
 function viewHistorico() {
   return [
-    h("h2", { class: "title" }, "Histórico"),
+    pageHead("Histórico", "Todos los ganadores desde 2021."),
     h("div", { class: "seg" }, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking"]].map(([k, l]) =>
       h("button", { class: S.hist === k ? "on" : "", onclick: () => { S.hist = k; render(); } }, l))),
     { anio: histPorAnio, premio: histPorPremio, ranking: histRanking }[S.hist](),
@@ -580,109 +583,227 @@ function histRanking() {
 }
 
 // ---------------------------------------------------------------------------
-// BEER PONG (LBDP Day): partidos, grupos y MVP por vasos embocados
+// HOY: agenda del LBDP Day + torneo de beer pong
 // ---------------------------------------------------------------------------
+const DAY = {
+  date: "2026-12-19", venue: "Italia",
+  items: [
+    { from: "13:30", to: "14:00", title: "Llegada a la sede", note: "Llegada tarde = shot" },
+    { from: "14:00", to: "15:30", title: "Torneo de fútbol tenis" },
+    { from: "15:30", to: "17:30", title: "Torneo de beer pong", bp: true },
+    { from: "17:30", to: "19:00", title: "Arrancamos el fuego + merienda" },
+    { from: "19:00", to: "20:00", title: "Comida" },
+    { from: "20:00", to: "21:30", title: "Entrega de premios", note: "LBDP Awards 2026" },
+  ],
+};
+const dayTime = (hhmm) => new Date(`${DAY.date}T${hhmm}:00-03:00`);
+const todayAR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+const daysToEvent = () => Math.round((new Date(DAY.date) - new Date(todayAR())) / 86400000);
+
+function viewHoy() {
+  return [
+    pageHead("LBDP Day", "Sábado 19/12 · Sede: " + DAY.venue),
+    h("div", { class: "seg" }, [["agenda", "📅 Agenda"], ["beerpong", "🍺 Beer pong"]].map(([k, l]) =>
+      h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l))),
+    S.hoySec === "agenda" ? viewAgenda() : viewBeerPong(),
+  ];
+}
+
+function viewAgenda() {
+  const now = new Date();
+  const items = DAY.items.map((it) => ({ ...it, start: dayTime(it.from), end: dayTime(it.to) }));
+  const nowIdx = items.findIndex((it) => now >= it.start && now < it.end);
+  const nextIdx = items.findIndex((it) => now < it.start);
+  const d = daysToEvent();
+  let banner;
+  if (d > 1) banner = h("div", { class: "banner pub" }, `⏳ Faltan ${d} días. Llegada 13:30 en punto: el que llega tarde toma shot.`);
+  else if (d === 1) banner = h("div", { class: "banner pub" }, "🔥 ¡Es mañana! Llegada 13:30 en punto: el que llega tarde toma shot.");
+  else if (d === 0 && nowIdx >= 0) banner = h("div", { class: "banner open" }, "🟢 Ahora: " + items[nowIdx].title);
+  else if (d === 0 && nextIdx >= 0) banner = h("div", { class: "banner pub" }, "⏰ Lo próximo: " + items[nextIdx].title + " a las " + items[nextIdx].from);
+  else if (d <= 0) banner = h("div", { class: "banner closed" }, "Terminó el LBDP Day. ¡Hasta el año que viene!");
+
+  const live = bpLiveMatch(S.bpYear);
+  return [
+    banner,
+    h("div", { class: "timeline" }, items.map((it, i) => {
+      const state = d === 0 && i === nowIdx ? "now" : d === 0 && i === nextIdx ? "next" : (d < 0 || (d === 0 && now >= it.end)) ? "past" : "";
+      return h("div", { class: "tl-item " + state },
+        h("div", { class: "tl-time" }, h("b", null, it.from), h("span", null, it.to)),
+        h("div", { class: "tl-body" },
+          h("div", { class: "tl-title" }, it.title,
+            state === "now" ? h("span", { class: "pill live-pill" }, "AHORA") : null,
+            state === "next" ? h("span", { class: "pill" }, "DESPUÉS") : null),
+          it.note ? h("div", { class: "muted small" }, it.note) : null,
+          it.bp && live ? h("div", { class: "small", style: "margin-top:4px" }, "Se juega: " + bpMatchTitle(live.m, live.r)) : null,
+          it.bp ? h("button", { class: "btn ghost small", style: "margin-top:8px", onclick: () => { S.hoySec = "beerpong"; render(); } }, "Ver torneo →") : null));
+    })),
+  ];
+}
+
+// ----- Beer pong: datos derivados -----
 const bpMatchesOf = (y) => S.bpMatches.filter((m) => m.year === y).sort((a, b) => a.sort_order - b.sort_order);
+const bpConfig = (y) => S.bpConfig.find((c) => c.year === y) || {};
 const bpCups = (matchId, memberId) => S.bpShots.find((x) => x.match_id === matchId && x.member_id === memberId)?.cups ?? 0;
-const bpTeamCups = (m, side) => (side === "a" ? m.team_a : m.team_b).reduce((s, id) => s + bpCups(m.id, id), 0);
+const bpSum = (matchId, ids) => ids.reduce((s, id) => s + bpCups(matchId, id), 0);
 const bpTeamName = (ids, label) => ids.length ? ids.map(mName).join(" / ") : (label || "A definir");
+const isGroup = (m) => m.stage.startsWith("Grupo");
 function bpCanScore(y) {
   if (!S.me) return false;
   return S.me.is_admin || S.presenterYears.has(y) || S.bpScorers.some((s) => s.year === y && s.member_id === S.me.member_id);
 }
-const bpPlayed = (m) => !!m.winner || bpTeamCups(m, "a") + bpTeamCups(m, "b") > 0;
 
+// Tablas de grupos y cruces automáticos (repechaje, semis, final)
+function bpBracket(y) {
+  const ms = bpMatchesOf(y);
+  const cfg = bpConfig(y);
+  const groupMs = ms.filter(isGroup);
+  const groups = new Map();
+  for (const m of groupMs) {
+    if (!groups.has(m.stage)) groups.set(m.stage, new Map());
+    const g = groups.get(m.stage);
+    for (const [label, ids] of [[m.label_a, m.team_a], [m.label_b, m.team_b]])
+      if (!g.has(label)) g.set(label, { label, ids, group: m.stage, pj: 0, pg: 0, vf: 0, vc: 0 });
+  }
+  for (const m of groupMs) {
+    if (!m.winner) continue;
+    const g = groups.get(m.stage), A = g.get(m.label_a), B = g.get(m.label_b);
+    const ca = bpSum(m.id, m.team_a), cb = bpSum(m.id, m.team_b);
+    A.pj++; B.pj++; A.vf += ca; A.vc += cb; B.vf += cb; B.vc += ca;
+    (m.winner === "a" ? A : B).pg++;
+  }
+  const cmp = (p, q) => q.pg - p.pg || q.vf - p.vf || (q.vf - q.vc) - (p.vf - p.vc) || p.label.localeCompare(q.label);
+  const tables = [...groups.keys()].sort().map((name) => ({ name, rows: [...groups.get(name).values()].sort(cmp) }));
+  const groupsDone = groupMs.length > 0 && groupMs.every((m) => m.winner);
+  let firsts = [], seconds = [], thirds = [];
+  if (groupsDone && tables.length === 2) {
+    firsts = tables.map((t) => t.rows[0]).sort(cmp);
+    seconds = tables.map((t) => t.rows[1]).sort(cmp);
+    thirds = tables.flatMap((t) => t.rows.slice(2));
+  }
+  const resolved = new Map();
+  const byStage = (s) => ms.find((x) => x.stage === s);
+  const winnerOf = (m) => { const r = m && resolved.get(m.id); return m?.winner && r ? r[m.winner] : []; };
+  for (const m of ms) {
+    let a = m.team_a, b = m.team_b;
+    if (!isGroup(m)) {
+      let da = [], db = [];
+      if (groupsDone && m.stage === "Repechaje") {
+        da = seconds[1]?.ids || [];
+        db = cfg.comodin_id && cfg.partner_id ? [cfg.comodin_id, cfg.partner_id] : [];
+      }
+      if (groupsDone && m.stage === "Semi 1") { da = firsts[0]?.ids || []; db = winnerOf(byStage("Repechaje")); }
+      if (groupsDone && m.stage === "Semi 2") { da = firsts[1]?.ids || []; db = seconds[0]?.ids || []; }
+      if (m.stage === "Final") { da = winnerOf(byStage("Semi 1")); db = winnerOf(byStage("Semi 2")); }
+      a = m.team_a.length ? m.team_a : da;
+      b = m.team_b.length ? m.team_b : db;
+    }
+    resolved.set(m.id, { a, b });
+  }
+  const eliminated = thirds.flatMap((t) => t.ids);
+  return { ms, cfg, tables, groupsDone, eliminated, resolved };
+}
+const bpReady = (r) => r.a.length > 0 && r.b.length > 0;
+const bpMatchTitle = (m, r) => bpTeamName(r.a, m.label_a) + " vs " + bpTeamName(r.b, m.label_b);
+function bpLiveMatch(y, B = bpBracket(y)) {
+  const m = B.ms.find((x) => x.id === S.bpLiveId) || B.ms.find((x) => !x.winner && bpReady(B.resolved.get(x.id)));
+  return m ? { m, r: B.resolved.get(m.id) } : null;
+}
+function bpStatus(m, r) {
+  if (m.winner) return ["Terminado", "done"];
+  if (!bpReady(r)) return ["A definir", "tbd"];
+  if (bpSum(m.id, r.a) + bpSum(m.id, r.b) > 0) return ["En juego", "live"];
+  return ["Próximo", ""];
+}
+
+// ----- Beer pong: pantallas -----
 function viewBeerPong() {
   const y = S.bpYear;
-  const ys = [...new Set(S.bpMatches.map((m) => m.year))].sort((a, b) => b - a);
-  return [
-    h("h2", { class: "title" }, "Beer pong"),
-    ys.length > 1 ? yearChips(y, ys, (yy) => { S.bpYear = yy; render(); }) : null,
-    h("p", { class: "muted small" }, "MVPs torneo de beer pong · LBDP Day " + y + (bpCanScore(y) ? " · podés cargar vasos" : "")),
-    h("div", { class: "seg" }, [["mvp", "MVP"], ["partidos", "Partidos"], ["grupos", "Grupos"]].map(([k, l]) =>
-      h("button", { class: S.bpSec === k ? "on" : "", onclick: () => { S.bpSec = k; render(); } }, l))),
-    { mvp: bpMvp, partidos: bpPartidos, grupos: bpGrupos }[S.bpSec](y),
-  ];
-}
-
-function bpMvp(y) {
-  const ms = bpMatchesOf(y);
-  const stats = new Map();
-  for (const m of ms) {
-    const played = bpPlayed(m);
-    for (const id of [...m.team_a, ...m.team_b]) {
-      const r = stats.get(id) || { id, cups: 0, pj: 0 };
-      r.cups += bpCups(m.id, id);
-      if (played) r.pj++;
-      stats.set(id, r);
-    }
-  }
-  const rows = [...stats.values()].map((r) => ({ ...r, avg: r.pj ? r.cups / r.pj : 0 }))
-    .sort((a, b) => b.cups - a.cups || b.avg - a.avg || mName(a.id).localeCompare(mName(b.id), "es"));
-  if (!rows.length) return h("div", { class: "empty" }, "Todavía no hay partidos cargados.");
-  let pos = 0, prevKey = null;
-  return [
-    h("div", { class: "card" }, rows.map((r) => {
-      const key = r.cups + "|" + r.avg;
-      if (key !== prevKey) { pos++; prevKey = key; }
-      return h("div", { class: "rank" + (pos === 1 && r.cups > 0 ? " top1" : "") },
-        h("span", { class: "pos" }, String(pos)),
-        h("div", null, h("div", { class: "name" }, (pos === 1 && r.cups > 0 ? "👑 " : "") + mName(r.id)),
-          h("div", { class: "det" }, `${r.pj} ${r.pj === 1 ? "partido" : "partidos"} · promedio ${r.avg.toFixed(1)}`)),
-        h("span", { class: "num" }, String(r.cups)));
-    })),
-    h("p", { class: "muted small" }, "Vasos embocados en todo el torneo. Empate: gana el mejor promedio por partido."),
-  ];
-}
-
-function bpPartidos(y) {
+  const B = bpBracket(y);
   const can = bpCanScore(y);
-  const ms = bpMatchesOf(y);
   return [
-    ms.map((m) => bpMatchCard(m, can)),
-    S.me?.is_admin ? bpScorersCard(y) : null,
+    can ? h("p", { class: "muted small", style: "margin:-4px 0 10px" }, "✍️ Sos anotador: podés cargar vasos y marcar ganadores.") : null,
+    h("div", { class: "chips" }, [["vivo", "En vivo"], ["mvp", "MVP"], ["llaves", "Partidos"], ["grupos", "Grupos"]].map(([k, l]) =>
+      h("button", { class: "chip" + (S.bpSec === k ? " on" : ""), onclick: () => { S.bpSec = k; render(); } }, l))),
+    { vivo: bpVivo, mvp: bpMvp, llaves: bpLlaves, grupos: bpGrupos }[S.bpSec](y, B, can),
   ];
 }
 
-function bpMatchCard(m, can) {
-  const ca = bpTeamCups(m, "a"), cb = bpTeamCups(m, "b");
-  const side = (k) => {
-    const ids = k === "a" ? m.team_a : m.team_b;
-    const label = k === "a" ? m.label_a : m.label_b;
-    const won = m.winner === k;
-    return h("div", { class: "bp-side" + (won ? " won" : "") },
-      h("div", { class: "row" },
-        h("div", null, h("b", null, (won ? "🏆 " : "") + bpTeamName(ids, label)),
-          ids.length && label ? h("div", { class: "muted small" }, label) : null),
-        h("span", { class: "bp-score" }, String(k === "a" ? ca : cb))),
-      can && ids.length ? ids.map((id) => bpStepper(m, id)) : null,
-      can && ids.length ? h("button", { class: "btn small " + (won ? "" : "ghost"), style: "margin-top:8px",
-        onclick: () => bpUpdateMatch(m, { winner: won ? null : k }) }, won ? "Ganó ✓" : "Marcar ganador") : null);
-  };
-  return h("div", { class: "card" },
-    h("div", { class: "cat" }, h("b", null, m.stage), h("small", null, (m.starts_at || "") + (m.winner ? " · terminado" : bpPlayed(m) ? " · en juego" : ""))),
-    side("a"), h("div", { class: "bp-vs" }, "vs"), side("b"),
-    can ? h("button", { class: "btn ghost small", style: "margin-top:10px", onclick: () => bpEditTeams(m) }, "Editar equipos") : null);
+function bpVivo(y, B, can) {
+  if (!B.ms.length) return h("div", { class: "empty" }, "No hay torneo cargado.");
+  const cur = bpLiveMatch(y, B);
+  if (!cur) {
+    if (B.ms.every((m) => m.winner)) return h("div", { class: "empty" }, "🏆 Terminó el torneo. Mirá quién fue el MVP.");
+    if (B.groupsDone && B.cfg.comodin_id && !B.cfg.partner_id) return [h("div", { class: "empty" }, "Terminaron los grupos."), bpPartnerCard(y, B, can)];
+    return h("div", { class: "empty" }, "No hay ningún partido listo para jugar.");
+  }
+  const { m, r } = cur;
+  const idx = B.ms.indexOf(m);
+  const partnerPending = B.groupsDone && B.cfg.comodin_id && !B.cfg.partner_id && m.stage !== "Repechaje";
+  const ca = bpSum(m.id, r.a), cb = bpSum(m.id, r.b);
+  const team = (k, ids, label, score) => h("div", { class: "lv-team" + (m.winner === k ? " won" : "") },
+    h("div", { class: "lv-name" }, (m.winner === k ? "🏆 " : "") + bpTeamName(ids, label)),
+    h("div", { class: "lv-score" }, String(score)),
+    h("div", { class: "lv-players" }, ids.map((id) => {
+      const n = bpCups(m.id, id);
+      return can && !m.winner
+        ? h("button", { class: "lv-btn", onclick: () => bpSetCups(m, id, n + 1), "aria-label": "Sumar vaso a " + mName(id) },
+            h("span", null, mName(id)), h("b", null, String(n)), h("i", null, "+1"))
+        : h("div", { class: "lv-row" }, h("span", null, mName(id)), h("b", null, String(n)));
+    })));
+  const last = S.bpUndo.at(-1);
+  return [
+    partnerPending ? bpPartnerCard(y, B, can) : null,
+    h("div", { class: "row", style: "margin-bottom:10px" },
+      h("button", { class: "btn ghost small", disabled: idx <= 0, onclick: () => { S.bpLiveId = B.ms[idx - 1].id; render(); } }, "◀"),
+      h("div", { style: "text-align:center" }, h("b", null, m.stage), h("div", { class: "muted small" }, `Partido ${idx + 1} de ${B.ms.length}` + (m.starts_at ? " · " + m.starts_at : ""))),
+      h("button", { class: "btn ghost small", disabled: idx >= B.ms.length - 1, onclick: () => { S.bpLiveId = B.ms[idx + 1].id; render(); } }, "▶")),
+    !bpReady(r) ? h("div", { class: "banner closed" }, "Este cruce se arma solo cuando se terminan los partidos anteriores.") : null,
+    h("div", { class: "lv-board" }, team("a", r.a, m.label_a, ca), h("div", { class: "lv-vs" }, "VS"), team("b", r.b, m.label_b, cb)),
+    can && bpReady(r) && !m.winner ? h("p", { class: "muted small", style: "text-align:center;margin:8px 0" }, "Tocá el nombre del que embocó para sumarle un vaso.") : null,
+    can && last ? h("button", { class: "btn ghost block", style: "margin-top:8px", onclick: bpUndo },
+      "↩ Deshacer: vaso de " + mName(last.member_id)) : null,
+    can && bpReady(r) && !m.winner ? h("div", { class: "finish" },
+      h("p", { class: "muted small" }, "Cuando termina el partido:"),
+      h("div", { class: "actions" },
+        h("button", { class: "btn" + (ca >= cb ? "" : " ghost"), onclick: () => bpFinish(m, "a", bpTeamName(r.a)) }, "Ganó " + bpTeamName(r.a)),
+        h("button", { class: "btn" + (cb > ca ? "" : " ghost"), onclick: () => bpFinish(m, "b", bpTeamName(r.b)) }, "Ganó " + bpTeamName(r.b)))) : null,
+    m.winner ? h("div", { class: "stack", style: "margin-top:12px" },
+      h("div", { class: "banner pub" }, "🏆 Ganó " + bpTeamName(m.winner === "a" ? r.a : r.b)),
+      can ? h("button", { class: "btn ghost block", onclick: async () => {
+        if (!(await confirmModal("Reabrir partido", "Se borra el ganador para poder corregir vasos. Los vasos cargados se mantienen.", "Reabrir"))) return;
+        bpUpdateMatch(m, { winner: null });
+      } }, "Reabrir partido") : null,
+      h("button", { class: "btn block", onclick: () => { S.bpLiveId = null; render(); } }, "Ir al próximo partido")) : null,
+    m.stage === "Repechaje" ? bpPartnerCard(y, B, can) : null,
+  ];
 }
 
-function bpStepper(m, id) {
-  const n = bpCups(m.id, id);
-  return h("div", { class: "row bp-step" },
-    h("span", null, mName(id)),
-    h("div", { class: "row", style: "gap:8px" },
-      h("button", { class: "btn ghost small", disabled: n <= 0, "aria-label": "Restar vaso a " + mName(id), onclick: () => bpSetCups(m, id, n - 1) }, "−"),
-      h("b", { class: "bp-n" }, String(n)),
-      h("button", { class: "btn small", "aria-label": "Sumar vaso a " + mName(id), onclick: () => bpSetCups(m, id, n + 1) }, "+")));
+async function bpFinish(m, side, name) {
+  if (!(await confirmModal("¿Ganó " + name + "?", "Se cierra el partido y la llave avanza sola.", "Sí, ganó"))) return;
+  await bpUpdateMatch(m, { winner: side });
+  S.bpLiveId = null; S.bpUndo = []; render();
+  toast("🏆 ¡Ganó " + name + "!");
 }
 
-async function bpSetCups(m, id, n) {
+async function bpSetCups(m, id, n, record = true) {
   if (n < 0) return;
+  const prevVal = bpCups(m.id, id);
   const prev = S.bpShots.slice();
   const i = S.bpShots.findIndex((x) => x.match_id === m.id && x.member_id === id);
   if (i >= 0) S.bpShots[i] = { ...S.bpShots[i], cups: n }; else S.bpShots.push({ match_id: m.id, member_id: id, cups: n });
+  if (record) { S.bpUndo.push({ match_id: m.id, member_id: id, prev: prevVal }); if (S.bpUndo.length > 30) S.bpUndo.shift(); }
+  if (navigator.vibrate) navigator.vibrate(15);
   render();
   const { error } = await sb.from("bp_shots").upsert({ match_id: m.id, member_id: id, cups: n, updated_at: new Date().toISOString() }, { onConflict: "match_id,member_id" });
-  if (error) { S.bpShots = prev; render(); fail(error, "No se pudo guardar el vaso"); }
+  if (error) { S.bpShots = prev; if (record) S.bpUndo.pop(); render(); fail(error, "No se pudo guardar el vaso"); }
+}
+
+function bpUndo() {
+  const u = S.bpUndo.pop();
+  if (!u) return;
+  const m = S.bpMatches.find((x) => x.id === u.match_id);
+  if (m) bpSetCups(m, u.member_id, u.prev, false);
+  toast("Deshecho");
 }
 
 async function bpUpdateMatch(m, patch) {
@@ -691,7 +812,90 @@ async function bpUpdateMatch(m, patch) {
   await loadBeerPong(); render();
 }
 
-function bpEditTeams(m) {
+function bpPartnerCard(y, B, can) {
+  const cfg = B.cfg;
+  if (!cfg.comodin_id) return null;
+  const com = mName(cfg.comodin_id);
+  const rep = B.ms.find((m) => m.stage === "Repechaje");
+  const started = rep && (rep.winner || bpSum(rep.id, B.resolved.get(rep.id).b) > 0);
+  if (!B.groupsDone) return h("div", { class: "card" }, h("div", { class: "cat" }, h("b", null, "Comodín: " + com)),
+    h("p", { class: "muted small", style: "margin:0" }, "Cuando terminen los grupos, elige compañero entre los 4 eliminados y juega el repechaje."));
+  if (cfg.partner_id) return h("div", { class: "card" },
+    h("div", { class: "row" }, h("div", null, h("b", null, com + " eligió a " + mName(cfg.partner_id)), h("div", { class: "muted small" }, "Juegan el repechaje")),
+      can && !started ? h("button", { class: "btn ghost small", onclick: () => bpSetPartner(y, null) }, "Cambiar") : null));
+  return h("div", { class: "card changed" },
+    h("div", { class: "cat" }, h("b", null, com + " elige compañero"), h("small", null, "eliminados en grupos")),
+    can ? h("div", { class: "pick" }, B.eliminated.map((id) => h("button", { onclick: () => bpSetPartner(y, id) }, mName(id))))
+        : h("p", { class: "muted small", style: "margin:0" }, "Esperando que elija: " + B.eliminated.map(mName).join(", ")));
+}
+
+async function bpSetPartner(y, id) {
+  const { error } = await sb.from("bp_config").update({ partner_id: id }).eq("year", y);
+  if (error) return fail(error, "No se pudo guardar");
+  await loadBeerPong(); render();
+  if (id) toast(mName(bpConfig(y).comodin_id) + " juega con " + mName(id));
+}
+
+function bpMvp(y, B) {
+  const stats = new Map();
+  for (const m of B.ms) {
+    const r = B.resolved.get(m.id);
+    const played = !!m.winner || bpSum(m.id, [...r.a, ...r.b]) > 0;
+    for (const id of [...r.a, ...r.b]) {
+      const s = stats.get(id) || { id, cups: 0, pj: 0 };
+      s.cups += bpCups(m.id, id);
+      if (played) s.pj++;
+      stats.set(id, s);
+    }
+  }
+  const waiting = [...stats.values()].filter((s) => !s.pj && !s.cups).map((s) => s.id);
+  const rows = [...stats.values()].filter((s) => s.pj || s.cups).map((s) => ({ ...s, avg: s.pj ? s.cups / s.pj : 0 }))
+    .sort((a, b) => b.cups - a.cups || b.avg - a.avg || mName(a.id).localeCompare(mName(b.id), "es"));
+  if (!rows.length) return h("div", { class: "empty" }, "Todavía no se jugó ningún partido. Acá va a aparecer quién emboca más vasos.");
+  const leader = rows[0].cups > 0 ? rows[0] : null;
+  let pos = 0, prevKey = null;
+  return [
+    leader ? h("div", { class: "card hero" },
+      h("div", { class: "muted small" }, "MVP del torneo"),
+      h("div", { class: "hero-name" }, "👑 " + mName(leader.id)),
+      h("div", { class: "muted small" }, `${leader.cups} vasos en ${leader.pj} ${leader.pj === 1 ? "partido" : "partidos"}`)) : null,
+    h("div", { class: "card" }, rows.map((s) => {
+      const key = s.cups + "|" + s.avg;
+      if (key !== prevKey) { pos++; prevKey = key; }
+      return h("div", { class: "rank" + (pos === 1 && s.cups > 0 ? " top1" : "") },
+        h("span", { class: "pos" }, String(pos)),
+        h("div", null, h("div", { class: "name" }, mName(s.id)),
+          h("div", { class: "det" }, `${s.pj} ${s.pj === 1 ? "partido" : "partidos"} · promedio ${s.avg.toFixed(1)}`)),
+        h("span", { class: "num" }, String(s.cups)));
+    })),
+    h("p", { class: "muted small" }, "Número = vasos embocados en todo el torneo. Si hay empate, gana el mejor promedio por partido."),
+    waiting.length ? [h("h3", null, "Todavía no jugaron"), h("div", { class: "tags" }, waiting.map((id) => h("span", { class: "tag" }, mName(id))))] : null,
+  ];
+}
+
+function bpLlaves(y, B, can) {
+  const row = (m) => {
+    const r = B.resolved.get(m.id);
+    const [st, cls] = bpStatus(m, r);
+    const ca = bpSum(m.id, r.a), cb = bpSum(m.id, r.b);
+    return h("button", { class: "match-row", onclick: () => { S.bpLiveId = m.id; S.bpSec = "vivo"; render(); window.scrollTo(0, 0); } },
+      h("div", { class: "mr-head" }, h("span", null, (m.starts_at || "") + " · " + m.stage), h("span", { class: "pill " + cls }, st)),
+      h("div", { class: "mr-team" + (m.winner === "a" ? " won" : "") }, h("span", null, bpTeamName(r.a, m.label_a)), h("b", null, bpReady(r) ? String(ca) : "")),
+      h("div", { class: "mr-team" + (m.winner === "b" ? " won" : "") }, h("span", null, bpTeamName(r.b, m.label_b)), h("b", null, bpReady(r) ? String(cb) : "")),
+      S.me?.is_admin && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); bpEditTeams(m, r); } }, "✎ equipos a mano") : null);
+  };
+  return [
+    h("h3", null, "Fase de grupos"),
+    B.ms.filter(isGroup).map(row),
+    h("h3", null, "Eliminación"),
+    !B.groupsDone ? h("p", { class: "muted small" }, "Los cruces se arman solos cuando terminan los grupos: el peor 2° juega el repechaje contra el comodín, y después semis y final.") : null,
+    bpPartnerCard(y, B, can),
+    B.ms.filter((m) => !isGroup(m)).map(row),
+    S.me?.is_admin ? bpScorersCard(y) : null,
+  ];
+}
+
+function bpEditTeams(m, r) {
   let a = [...m.team_a], b = [...m.team_b];
   const pool = S.members.filter((x) => x.active).sort(byName);
   const close = () => bg.remove();
@@ -703,7 +907,8 @@ function bpEditTeams(m) {
     } }, x.name)));
   const bg = h("div", { class: "modal-bg", onclick: (e) => e.target === bg && close() },
     h("div", { class: "modal" },
-      h("h4", null, m.stage + " · equipos"),
+      h("h4", null, m.stage + " · equipos a mano"),
+      h("p", null, "Solo si la llave automática no sirve. Dejá un lado vacío para que vuelva a ser automático (" + bpTeamName(r.a, m.label_a) + " / " + bpTeamName(r.b, m.label_b) + ")."),
       h("p", null, (m.label_a || "Equipo A") + ":"), picker(() => a, (v) => (a = v)),
       h("p", { style: "margin-top:14px" }, (m.label_b || "Equipo B") + ":"), picker(() => b, (v) => (b = v)),
       h("div", { class: "actions", style: "margin-top:16px" },
@@ -717,30 +922,20 @@ function bpEditTeams(m) {
   document.body.append(bg);
 }
 
-function bpGrupos(y) {
-  const ms = bpMatchesOf(y).filter((m) => m.stage.startsWith("Grupo"));
-  const groups = [...new Set(ms.map((m) => m.stage))].sort();
-  if (!groups.length) return h("div", { class: "empty" }, "Sin fase de grupos.");
-  return groups.map((g) => {
-    const teams = new Map();
-    const add = (label, ids) => { if (!teams.has(label)) teams.set(label, { label, ids, pj: 0, pg: 0, vf: 0, vc: 0 }); return teams.get(label); };
-    for (const m of ms.filter((x) => x.stage === g)) {
-      const A = add(m.label_a, m.team_a), B = add(m.label_b, m.team_b);
-      if (!m.winner) continue;
-      const ca = bpTeamCups(m, "a"), cb = bpTeamCups(m, "b");
-      A.pj++; B.pj++; A.vf += ca; A.vc += cb; B.vf += cb; B.vc += ca;
-      (m.winner === "a" ? A : B).pg++;
-    }
-    const rows = [...teams.values()].sort((p, q) => q.pg - p.pg || q.vf - p.vf || p.label.localeCompare(q.label));
-    return [
-      h("h3", null, g),
-      h("div", { class: "card" }, rows.map((r, i) => h("div", { class: "rank" + (i < 2 && r.pj ? " top1" : "") },
-        h("span", { class: "pos" }, String(i + 1)),
-        h("div", null, h("div", { class: "name" }, bpTeamName(r.ids, r.label)),
-          h("div", { class: "det" }, `${r.label} · ${r.pj} PJ · vasos ${r.vf} a favor, ${r.vc} en contra`)),
-        h("span", { class: "num" }, String(r.pg))))),
-    ];
-  }).concat(h("p", { class: "muted small" }, "Número = partidos ganados. Desempate: vasos a favor. Cuentan los partidos con ganador marcado."));
+function bpGrupos(y, B) {
+  if (!B.tables.length) return h("div", { class: "empty" }, "Sin fase de grupos.");
+  return [
+    B.tables.map((t) => [
+      h("h3", null, t.name),
+      h("div", { class: "card" },
+        h("div", { class: "gt gt-head" }, h("span", null, "Pareja"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Vasos")),
+        t.rows.map((r, i) => h("div", { class: "gt" + (i < 2 && r.pj ? " qual" : "") },
+          h("span", null, h("b", null, bpTeamName(r.ids, r.label)), h("small", { class: "muted" }, " " + r.label)),
+          h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, `${r.vf}-${r.vc}`)))),
+    ]),
+    h("p", { class: "muted small" }, "PJ jugados · PG ganados · Vasos a favor-en contra. Ordena por ganados y después vasos a favor. Pasan los 2 primeros; el peor 2° va al repechaje."),
+    B.cfg.comodin_id ? h("p", { class: "muted small" }, "Comodín: " + mName(B.cfg.comodin_id) + ".") : null,
+  ];
 }
 
 function bpScorersCard(y) {
@@ -780,7 +975,7 @@ function viewResultados() {
   const r = S.results?.year === y ? S.results : null;
   const e = edition(y);
   const head = [
-    h("h2", { class: "title" }, "Resultados"),
+    pageHead("Resultados", "Conteo de votos en vivo para los presentadores."),
     presYears.length > 1 ? yearChips(y, presYears, (yy) => { S.resYear = yy; S.results = null; fetchResults(); render(); }) : null,
     h("div", { class: "banner pub" }, "🎤 Solo los presentadores de " + y + " ven esta pantalla."),
   ];
@@ -909,7 +1104,7 @@ function toggle(checked, onChange) {
 function viewAdmin() {
   const secs = [["ediciones", "Ediciones"], ["usuarios", "Usuarios"], ["premios", "Premios"], ["integrantes", "Gente"], ["presentadores", "Presentan"], ["ganadores", "Ganadores"]];
   return [
-    h("h2", { class: "title" }, "Admin"),
+    pageHead("Admin", "Ediciones, usuarios, premios y gente del grupo."),
     h("div", { class: "chips" }, secs.map(([k, l]) =>
       h("button", { class: "chip" + (S.adminSec === k ? " on" : ""), onclick: () => { S.adminSec = k; render(); } }, l))),
     { ediciones: adminEdiciones, usuarios: adminUsuarios, premios: adminPremios, integrantes: adminIntegrantes, presentadores: adminPresentadores, ganadores: adminGanadores }[S.adminSec](),
