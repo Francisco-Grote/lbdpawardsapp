@@ -1,5 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
+import { createQuiz } from "./quiz.js?v=202612151500";
 
 const $app = document.getElementById("app");
 
@@ -128,6 +129,7 @@ const ICONS = {
   chev: '<path d="m9 18 6-6-6-6"/>', back: '<path d="m15 18-6-6 6-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>', cap: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 10v6"/>', shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   crown: '<path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M5 20h14"/>',
+  up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>',
@@ -318,9 +320,16 @@ async function start() {
   S.adminYear = S.adminYear ?? ys[0];
   if (!S.tabPicked && daysToEvent() === 0) { S.tab = "hoy"; const n = new Date(); S.hoySec = n >= dayTime("17:00") && n < dayTime("19:15") ? "beerpong" : "agenda"; }
   subscribeRealtime();
-  await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes()]);
+  await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes(), quiz.start()]);
+  if (PARAMS.has("quiz") && !S.tabPicked && quiz.visible()) { S.tab = "hoy"; S.hoySec = "quiz"; }
   render();
 }
+
+// Quiz en vivo (quiz.js). ?pantalla=quiz = pantalla para proyectar; ?quiz = entra directo a jugar (QR).
+const PARAMS = new URLSearchParams(location.search);
+const IS_SCREEN = PARAMS.get("pantalla") === "quiz";
+const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, confetti, toggle, render, year: 2026, isScreen: IS_SCREEN }) : null;
+const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
 const logo = () => h("div", { class: "logo" }, petardo(), h("span", { class: "lg-t" }, "LBDP"), h("span", { class: "lg-s" }, "AWARDS"));
@@ -423,6 +432,9 @@ function setTab(tab) {
 
 function render() {
   if (!S.me) return;
+  const tv = IS_SCREEN && quiz.visible();
+  document.body.classList.toggle("tv", tv);
+  if (tv) { $app.replaceChildren(quiz.screen()); return; }
   if (S.tab !== "perfil" && !tabsList().some(([k]) => k === S.tab)) S.tab = "votar";
   const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin, perfil: viewPerfil }[S.tab]();
   const light = resolvedTheme() === "light";
@@ -440,7 +452,7 @@ function render() {
       h("button", { class: S.tab === k ? "on" : "", onclick: () => setTab(k) }, h("span", { class: "ic" }, icon(ic, 22)), label))));
   const y = window.scrollY;
   const anim = S.lastTab !== S.tab; S.lastTab = S.tab;
-  $app.replaceChildren(header, h("main", { class: (S.hidden ? "masked" : "") + (anim ? " anim" : "") }, view), nav);
+  $app.replaceChildren(header, h("main", { class: (S.hidden ? "masked" : "") + (anim ? " anim" : "") }, S.tab === "hoy" && S.hoySec === "quiz" ? null : quiz.banner(goQuiz), view), nav);
   window.scrollTo(0, y);
 }
 
@@ -819,11 +831,14 @@ const todayAR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Americ
 const daysToEvent = () => Math.round((new Date(DAY.date) - new Date(todayAR())) / 86400000);
 
 function viewHoy() {
+  if (S.hoySec === "quiz" && !quiz.visible()) S.hoySec = "agenda";
+  const secs = [["agenda", "Agenda"], ["beerpong", "Beer pong"]];
+  if (quiz.visible()) secs.push(["quiz", quiz.unlocked() ? "Quiz" : "Quiz (oculto)"]);
   return [
     pageHead("LBDP Day", "Sábado 19/12 · Sede: " + DAY.venue),
-    h("div", { class: "seg" }, [["agenda", "Agenda"], ["beerpong", "Beer pong"]].map(([k, l]) =>
+    h("div", { class: "seg" }, secs.map(([k, l]) =>
       h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l))),
-    S.hoySec === "agenda" ? viewAgenda() : viewBeerPong(),
+    S.hoySec === "agenda" ? viewAgenda() : S.hoySec === "quiz" ? quiz.view() : viewBeerPong(),
   ];
 }
 
@@ -1319,6 +1334,7 @@ async function loadAdminExtras() {
   const [p, st] = await Promise.all([
     sb.from("profiles").select("*").order("username"),
     sb.from("app_settings").select("*").eq("id", 1).maybeSingle(),
+    quiz.loadAdmin(),
   ]);
   if (!p.error) S.adminProfiles = p.data;
   if (!st.error) S.adminSettings = st.data;
@@ -1339,11 +1355,11 @@ function toggle(checked, onChange) {
 }
 
 function viewAdmin() {
-  const secs = [["ediciones", "Ediciones"], ["usuarios", "Usuarios"], ["premios", "Premios"], ["integrantes", "Gente"], ["presentadores", "Presentan"], ["ganadores", "Ganadores"]];
+  const secs = [["ediciones", "Ediciones"], ["usuarios", "Usuarios"], ["premios", "Premios"], ["integrantes", "Gente"], ["presentadores", "Presentan"], ["ganadores", "Ganadores"], ["quiz", "Quiz"]];
   return [
     pageHead("Admin", "Ediciones, usuarios, premios y gente del grupo."),
     dropdown("Sección", S.adminSec, secs, (v) => { S.adminSec = v; render(); }),
-    { ediciones: adminEdiciones, usuarios: adminUsuarios, premios: adminPremios, integrantes: adminIntegrantes, presentadores: adminPresentadores, ganadores: adminGanadores }[S.adminSec](),
+    { ediciones: adminEdiciones, usuarios: adminUsuarios, premios: adminPremios, integrantes: adminIntegrantes, presentadores: adminPresentadores, ganadores: adminGanadores, quiz: quiz.admin }[S.adminSec](),
   ];
 }
 

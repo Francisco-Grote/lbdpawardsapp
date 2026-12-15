@@ -6,6 +6,7 @@ App web para celular para votar los premios LBDP todos los años.
 - **Mis votos**: tu historial de votos desde 2026. Se oculta con el ojito.
 - **Histórico**: ganadores por año, por premio (quién lo ganó más y quién nunca) y un ranking general.
 - **LBDP Day**: agenda del día (marca qué pasa ahora) y torneo de beer pong: marcador en vivo (+1 por jugador, deshacer), MVP por vasos, partidos con llave automática (repechaje del comodín, semis y final) y tabla de grupos.
+- **Quiz** (dentro de LBDP Day, oculto hasta que el admin lo desbloquea): preguntas por tiempo desde el celular, con puntaje según velocidad, tablero y podio. La pantalla para proyectar es `?pantalla=quiz`.
 - **Resultados**: solo para los presentadores del año. Se ve todo en vivo o un premio por vez con un botón "Revelar".
 - **Admin**: ediciones, votación, usuarios, premios, integrantes, presentadores y ganadores.
 
@@ -16,4 +17,5 @@ Stack: HTML/JS sin build + [Supabase](https://supabase.com) (Postgres, Auth y Re
 - `supabase/schema.sql`: tablas, seguridad (RLS) e histórico 2021–2025.
 - `supabase/beerpong.sql`: tablas del torneo de beer pong (partidos, vasos, anotadores) y fixture 2026.
 - `supabase/perfil.sql`: foto e info de perfil (bucket público `avatars`, cada uno escribe solo en su carpeta).
+- `supabase/quiz.sql`: tablas y funciones del quiz. Las preguntas no van al repo (es público): se cargan en Admin → Quiz.
 - `config.js`: URL y anon key de Supabase (la anon key es pública por diseño).
