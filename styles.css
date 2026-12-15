@@ -412,3 +412,9 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .dd select.input { height: 50px; padding: 0 40px 0 14px; font-weight: 700; font-size: 16px; border-radius: 16px; box-shadow: var(--shadow); }
 .dd-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .dd-row .dd { margin-bottom: 0; }
+
+/* ---------- Íconos de premios ---------- */
+.cat-ic { display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--tint); color: var(--accent); }
+.cat-ic.done { background: var(--ok-bg); color: var(--ok); }
+.cat-ic.big { background: var(--grad); color: #fff; box-shadow: var(--btn-shadow); }
+.wl-cat { display: inline-flex; align-items: center; gap: 10px; }

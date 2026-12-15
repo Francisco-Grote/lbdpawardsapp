@@ -154,6 +154,35 @@ function avatar(id, size = 36, extra = "") {
   return h("span", { class: "av " + extra, style, "aria-hidden": "true" }, initials(m?.name));
 }
 
+// Íconos de cada premio (dibujados a mano, mismo estilo que el resto)
+const CAT_ICONS = {
+  rata: '<path d="M20.6 15.6C19.9 12 16.4 9 12 9c-4.4 0-8 3-8 7h14.8c.9 0 1.7-.6 1.8-1.4z"/><circle cx="14" cy="8.3" r="2.4"/><circle cx="17.3" cy="12.6" r=".8" fill="currentColor"/><path d="M4 16c-1.8.1-2.6 1.3-2.1 2.6.5 1.2 2.3 1.4 3.8.6"/><path d="M8.5 16v2.2M13.5 16v2.2"/>',
+  pollera: '<path d="M8 3h8l1 4H7z"/><path d="M7 7 4 21h16L17 7"/><path d="M10 7 8.6 21M14 7l1.4 14"/>',
+  papelonero: '<path d="M3 10.5v3a1 1 0 0 0 1 1h2.5L12 19V5L6.5 9.5H4a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12"/>',
+  leches: '<path d="M8 2h8v3l2 3v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V8l2-3z"/><path d="M6 8h12M8 5h8"/><path d="M9.5 13.5h5M9.5 16.5h5"/>',
+  warro: '<path d="M3 15a8 8 0 0 1 16 0z"/><path d="M19 15h2.4c.4 0 .7.5.4.8-.6.8-1.6 1.2-2.6 1.2H3"/><path d="M11 7V5.5"/><path d="M8.2 7.6c-.9 2-1.2 4.5-1 7.4"/>',
+  fantasma: '<path d="M5 21V10a7 7 0 0 1 14 0v11l-2.3-1.7-2.4 1.7-2.3-1.7-2.3 1.7-2.4-1.7z"/><circle cx="9.5" cy="10.5" r="1.1" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.1" fill="currentColor"/>',
+  evda: '<path d="M8.6 12.4 3.2 17.8a2.3 2.3 0 0 0 3.2 3.2l5.4-5.4z"/><path d="M10.2 14 19.5 4.7"/><path d="m17.5 2.5 4 4"/>',
+  decepcion: '<path d="M19.5 13.5c1.4-1.4 2.5-3 2.5-5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2 1.1 3.6 2.5 5L12 21z"/><path d="m12 5-1.6 4.2 3.2 2-2 4.3"/>',
+  revelacion: '<path d="M11 3.5 13 9l5.7 1.5L13 12l-2 5.5L9 12l-5.7-1.5L9 9z"/><path d="M19 15v5M16.5 17.5h5"/>',
+  petardo: '<rect x="8" y="9" width="8" height="13" rx="2"/><path d="M8 13h8M8 17.5h8"/><path d="M12 9c0-3 1.5-4.5 3-6"/><path d="M17.5 1.5v1.5M19.5 3.5H21M18.9 2.1 20 1"/>',
+  copa: ICONS.trophy,
+};
+const normCat = (n) => (n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function catKey(name) {
+  const n = normCat(name);
+  if (n.includes("petardo")) return "petardo";
+  if (n.includes("copa") || n.includes("andy")) return "copa";
+  if (n.includes("vago") || n === "evda") return "evda";
+  return Object.keys(CAT_ICONS).find((k) => n.startsWith(k)) || "copa";
+}
+function catIcon(name, size = 22) {
+  const svg = icon("trophy", size);
+  svg.innerHTML = CAT_ICONS[catKey(name)];
+  return svg;
+}
+const catBadge = (name, size = 42, cls = "") => h("span", { class: "cat-ic " + cls, style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.33)}px` }, catIcon(name, Math.round(size * 0.55)));
+
 const THEME_KEY = "lbdp-theme";
 const themeMQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
 function themePref() { try { return localStorage.getItem(THEME_KEY) || "dark"; } catch { return "dark"; } }
@@ -580,9 +609,10 @@ function viewVotar() {
       const isOpen = open && S.openCat === c.id;
       return h("div", { class: "vc" + (val ? " done" : "") + (isOpen ? " open" : "") + (changed ? " changed" : "") },
         h("button", { class: "vc-head", "aria-expanded": isOpen ? "true" : "false", onclick: () => { if (!open) return; S.openCat = isOpen ? null : c.id; render(); } },
-          h("span", { class: "vc-ico" }, val ? (S.hidden ? icon("check", 20) : avatar(val, 42)) : String(i + 1)),
+          catBadge(c.name, 42, val ? "done" : ""),
           h("span", { class: "vc-txt" }, h("b", null, c.name),
             h("span", null, val ? ["Votaste a ", secret(mName(val)), changed ? " · sin guardar" : ""] : (open ? "Sin votar" : "No votaste"))),
+          val && !S.hidden ? avatar(val, 30) : null,
           open ? h("span", { class: "chev" }, icon("chev", 18)) : null),
         isOpen ? h("div", { class: "vc-body" },
           c.description ? h("p", { class: "vc-desc" }, c.description) : null,
@@ -644,7 +674,7 @@ function viewMisVotos() {
       const v = mine.find((x) => x.category_id === c.id);
       const won = pub && v && S.winners.some((w) => w.year === y && w.category_id === c.id && w.member_id === v.nominee_id);
       if (won) hits++;
-      return h("div", { class: "winner-line" }, h("span", null, c.name),
+      return h("div", { class: "winner-line" }, h("span", { class: "wl-cat" }, catBadge(c.name, 30), c.name),
         h("span", { class: "who" + (v ? "" : " none") },
           v ? secret([mName(v.nominee_id), won ? " · ganó" : ""]) : "Sin voto"));
     });
@@ -681,7 +711,7 @@ function histPorAnio() {
       ? h("div", { class: "empty" }, "Los premios " + y + " todavía no se entregaron.")
       : h("div", { class: "card" }, cats.map((c) => {
           const w = winnersOf(y, c.id);
-          return h("div", { class: "winner-line" }, h("span", null, c.name),
+          return h("div", { class: "winner-line" }, h("span", { class: "wl-cat" }, catBadge(c.name, 30), c.name),
             h("span", { class: "who" + (w.length ? "" : " none") }, w.length ? joinNames(w) : "Desierto"));
         })),
   ];
@@ -1196,7 +1226,7 @@ function resultCard(y, c, counts, big = false) {
   const total = rows.reduce((s, x) => s + x.votes, 0);
   const max = rows[0]?.votes || 0;
   return h("div", { class: "card" + (big ? " big" : "") },
-    h("div", { class: "cat" }, h("b", null, c.name), h("small", null, total + " votos")),
+    h("div", { class: "cat" }, h("b", { class: "wl-cat" }, catBadge(c.name, 32), c.name), h("small", null, total + " votos")),
     rows.length ? rows.map((x) => h("div", { class: "bar-row" + (x.votes === max ? " lead" : "") },
       h("div", { class: "lbl" }, h("b", null, "" + mName(x.member_id)), h("span", { class: "muted" }, `${x.votes} · ${Math.round((x.votes / total) * 100)}%`)),
       h("div", { class: "bar" }, h("i", { style: `width:${(x.votes / max) * 100}%` }))))
@@ -1222,6 +1252,7 @@ function revealView(y, counts) {
       h("div", { class: "rv-kicker" }, `PREMIO ${S.revealIdx + 1} DE ${cats.length}`),
       petardo(),
       h("div", { class: "rv-kicker" }, "Y EL PREMIO"),
+      h("div", { style: "display:flex;justify-content:center;margin:6px 0 2px" }, catBadge(c.name, 58, "big")),
       h("div", { class: "reveal-title" }, c.name),
       c.description ? h("p", { class: "muted small", style: "margin:2px 0 0" }, c.description) : null,
       h("div", { class: "rv-kicker", style: "margin-top:10px" }, "ES PARA…"),
@@ -1248,7 +1279,7 @@ function winnerPicker(y, c, subtitle) {
   const current = new Set(S.winners.filter((w) => w.year === y && w.category_id === c.id).map((w) => w.member_id));
   const pool = S.members.filter((m) => m.active || current.has(m.id)).sort(byName);
   return h("div", { class: "card" },
-    h("div", { class: "cat" }, h("b", null, c.name), h("small", null, subtitle || "")),
+    h("div", { class: "cat" }, h("b", { class: "wl-cat" }, catBadge(c.name, 32), c.name), h("small", null, subtitle || "")),
     h("div", { class: "pick" }, pool.map((m) =>
       h("button", {
         class: current.has(m.id) ? "on" : "",
@@ -1408,7 +1439,7 @@ function adminPremios() {
     all.map((c) => {
       const ec = S.edCats.find((x) => x.year === y && x.category_id === c.id);
       return h("div", { class: "card" },
-        h("div", { class: "cat" }, h("b", null, c.name), h("small", null, c.description || "")),
+        h("div", { class: "cat" }, h("b", { class: "wl-cat" }, catBadge(c.name, 32), c.name), h("small", null, c.description || "")),
         h("div", { class: "row" }, h("span", null, "En " + y), toggle(!!ec, async (v) => {
           if (v) return run(sb.from("edition_categories").insert({ year: y, category_id: c.id, votable: true }));
           if (!(await confirmModal("Sacar " + c.name + " de " + y, "Se borran los votos y ganadores de ese premio en " + y + ".", "Sacar", true))) return render();
