@@ -6,7 +6,7 @@
 // El estado sale siempre de quiz_state() en la base: si está oculto devuelve null
 // y para el resto del grupo es como si no existiera.
 // ---------------------------------------------------------------------------
-export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, confetti, toggle, render, year, isScreen }) {
+export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, walker, confetti, toggle, render, year, isScreen }) {
   const APP_URL = "francisco-grote.github.io/lbdpawardsapp";
   const LETTERS = ["A", "B", "C", "D"];
   let Q = null;            // último estado del servidor
@@ -151,7 +151,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       root.querySelectorAll("[data-answered]").forEach((e) => { e.textContent = `${Q.answered} / ${Q.board.length}`; });
       root.classList.toggle("qz-hurry", !pre() && ms < 5000);
     } else root.classList.remove("qz-hurry");
-    root.querySelectorAll(".t-photo img").forEach((e) => setBlur(e, blurNow()));
+    root.querySelectorAll(".t-photo img:not(.walker)").forEach((e) => setBlur(e, blurNow()));
     root.classList.toggle("qz-offline", lostNet);
   }
   function mount(kind) {
@@ -186,6 +186,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
   }
   function pLobby() {
     return h("div", { class: "card hero" },
+      Q.joined ? walker() : null,
       h("div", { class: "hero-name" }, Q.joined ? "Estás adentro" : "LBDP Quiz"),
       h("p", { class: "muted" }, Q.joined ? "Mirá la pantalla grande: arranca en cualquier momento."
         : "Respondés desde acá. Cuanto más rápido aciertes, más puntos."),
@@ -204,7 +205,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       h("div", { class: "qz-opts" }, Q.q.options.map((o, i) =>
         h("button", { class: `qz-opt c${i}` + (mine === i ? " on" : mine != null || over ? " off" : ""), disabled: mine != null || over || (isAdmin() && !Q.joined), onclick: () => answer(i) },
           h("span", { class: "l" }, LETTERS[i]), h("span", null, o)))),
-      h("p", { class: "qz-wait", "aria-live": "polite" }, mine != null ? "Respuesta enviada. Esperando al resto…" : over ? "Se acabó el tiempo" : ""));
+      h("p", { class: "qz-wait", "aria-live": "polite" }, mine != null ? [walker("mini"), "Respuesta enviada. Esperando al resto…"] : over ? "Se acabó el tiempo" : ""));
   }
   function pReveal() {
     const me = myRow(), ok = Q.mine != null && Q.mine === Q.correct;
@@ -261,6 +262,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
           h("div", null, h("p", null, "Escaneá o entrá a"), h("b", null, APP_URL.split("/")[0], h("br"), "/" + APP_URL.split("/")[1]), h("p", null, "LBDP Day → Quiz → Entrar a jugar")))),
       h("div", { class: "t-who" },
         h("h2", null, Q.board.length ? `${Q.board.length} adentro` : "Esperando jugadores"),
+        Q.board.length ? null : walker("t-walk"),
         h("div", { class: "t-players" }, Q.board.map((b) => h("div", null, avatar(b.id, 84), h("span", null, mName(b.id)))))));
   }
   const tSize = (t, big, mid, small) => t.length < 60 ? big : t.length < 120 ? mid : small;
@@ -280,7 +282,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
         h("div", { class: "t-side" }, shown ? null : [h("b", { "data-answered": "" }), h("span", null, "respondieron")])),
       shown ? null : h("div", { class: "qz-bar" }, h("i", { "data-bar": "" })),
       Q.q.image ? h("div", { class: "t-media" },
-        h("div", { class: "t-photo" }, photo.src ? h("img", { src: photo.src, alt: "", style: "filter:blur(90px)", onload: (e) => setBlur(e.target, blurNow()) }) : h("span", { class: "muted" }, "Cargando la foto…")), opts) : opts);
+        h("div", { class: "t-photo" }, photo.src ? h("img", { src: photo.src, alt: "", style: "filter:blur(90px)", onload: (e) => setBlur(e.target, blurNow()) }) : walker("t-walk")), opts) : opts);
   }
   function tBoard() {
     const top = Q.board.slice(0, 8), max = Math.max(1, top[0]?.pts ?? 1);

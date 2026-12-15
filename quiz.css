@@ -128,3 +128,9 @@ main:has(.qz-play) :is(.page-head, .seg), body:has(.qz-play) nav.tabs { display:
 .t-media .t-opts { grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: calc(var(--u) * 1); min-height: 0; }
 .t-media .t-opt { min-height: 0; padding-block: calc(var(--u) * .5); font-size: calc(var(--u) * 2.1); }
 .t-media .t-opt :is(.l, .n) { font-size: calc(var(--u) * 4); }
+
+/* Petardo caminando */
+.qz-wait { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.hero > .walker { height: 190px; margin-bottom: 6px; }
+.t-walk { height: calc(var(--u) * 26); }
+.t-photo .t-walk { position: static; width: auto; height: 70%; filter: none; }

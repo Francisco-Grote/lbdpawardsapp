@@ -3,7 +3,7 @@
 // Portada → por cada premio: "El Rata es para…" → foto gigante y nombre → resumen final.
 // Espacio / → avanza, ← vuelve (también sirve un pasador de diapositivas).
 // ---------------------------------------------------------------------------
-export function createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, confetti, votingOpen }) {
+export function createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) {
   const KEY = "lbdp-entrega";
   let step = -1, shown = false;      // -1 = portada; cats.length = resumen final
   let results = null, root = null, lastKey = "", busy = false, wake = null;
@@ -52,7 +52,7 @@ export function createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, me
 
   function body() {
     const list = cats();
-    if (step < 0) return h("div", { class: "aw-cover" }, petardo(), h("h1", null, "LBDP Awards"), h("p", null, year()),
+    if (step < 0) return h("div", { class: "aw-cover" }, walker(), h("h1", null, "LBDP Awards"), h("p", null, year()),
       votingOpen(year()) ? h("p", { class: "aw-warn" }, "Ojo: la votación sigue abierta. Cerrala antes de empezar.") : null);
     if (step >= list.length) return h("div", { class: "aw-end" }, h("h1", null, `Ganadores ${year()}`),
       h("div", { class: "aw-all" }, list.map((c) => { const { ids } = outcome(c);

@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612151700";
-import { createQuiz } from "./quiz.js?v=202612151700";
+import { createAwards } from "./awards.js?v=202612151800";
+import { createQuiz } from "./quiz.js?v=202612151800";
 
 const $app = document.getElementById("app");
 
@@ -28,12 +28,12 @@ function h(tag, props, ...kids) {
 }
 
 let toastTimer;
-function toast(msg, isErr = false) {
+function toast(msg, isErr = false, loading = false) {
   const t = document.getElementById("toast");
-  t.textContent = msg;
-  t.className = "show" + (isErr ? " err" : "");
+  t.replaceChildren(...(loading ? [walker("mini")] : []), msg);
+  t.className = "show" + (isErr ? " err" : "") + (loading ? " wait" : "");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.className = ""), 2600);
+  if (!loading) toastTimer = setTimeout(() => (t.className = ""), 2600);
 }
 
 function confirmModal(title, text, okLabel = "Confirmar", danger = false) {
@@ -149,6 +149,10 @@ function icon(name, size = 20) {
 function petardo(cls = "petardo") {
   return h("img", { src: "logo.png", class: cls, alt: "LBDP", draggable: "false" });
 }
+// El petardo caminando, con la llamita prendida: para todo lo que sea carga o espera
+const WALKER = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "logo.png" : "petardo-camina.svg";
+const walker = (cls = "") => h("img", { src: WALKER, class: "walker " + cls, alt: "", draggable: "false" });
+const loader = (text, ...extra) => h("div", { class: "loader", role: "status" }, walker(), h("p", null, text), extra);
 const initials = (name) => { const w = (name || "?").trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
 function avatar(id, size = 36, extra = "") {
   const m = member(id);
@@ -304,12 +308,15 @@ async function boot() {
 async function start() {
   stopResultsPolling();
   if (!S.session) return renderLogin();
+  const splash = (...kids) => $app.replaceChildren(h("div", { class: "splash" }, kids));
+  if (!$app.querySelector(".splash .walker")) splash(loader("Cargando…"));
   try {
     await loadMe();
     if (!S.me) return renderClaim();
     await loadPublic();
   } catch (e) {
-    fail(e, "No pude conectarme a la base");
+    console.error(e);
+    splash(logo(), h("p", { class: "muted" }, "No hay conexión con la app."), h("button", { class: "btn", onclick: () => { splash(loader("Cargando…")); start(); } }, "Reintentar"));
     return;
   }
   const ys = years();
@@ -329,10 +336,10 @@ async function start() {
 // Quiz en vivo (quiz.js). ?pantalla=quiz = pantalla para proyectar; ?quiz = entra directo a jugar (QR).
 const PARAMS = new URLSearchParams(location.search);
 const IS_SCREEN = PARAMS.get("pantalla") === "quiz";
-const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, confetti, toggle, render, year: 2026, isScreen: IS_SCREEN }) : null;
+const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, walker, confetti, toggle, render, year: 2026, isScreen: IS_SCREEN }) : null;
 // ?pantalla=premios = entrega de premios para proyectar (solo presentadores)
 const IS_AWARDS = PARAMS.get("pantalla") === "premios";
-const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, confetti, votingOpen }) : null;
+const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
@@ -358,11 +365,13 @@ function renderLogin(mode = "login") {
         try { sessionStorage.setItem("lbdp-code", code.value.trim()); } catch {}
       }
       btn.disabled = true;
+      btn.replaceChildren(walker("mini"), reg ? "Creando tu cuenta…" : "Entrando…");
       const email = `${u}@${EMAIL_DOMAIN}`;
       const { data, error } = reg
         ? await sb.auth.signUp({ email, password: pass.value })
         : await sb.auth.signInWithPassword({ email, password: pass.value });
       btn.disabled = false;
+      btn.replaceChildren(reg ? "Crear cuenta" : "Entrar");
       if (error) {
         const msg = reg
           ? (/registered|exists/i.test(error.message) ? "Ese usuario ya existe" : "No se pudo crear la cuenta")
@@ -536,7 +545,7 @@ function photoSheet() {
 // Recorta al centro, achica a 512 px y sube como JPEG
 async function uploadAvatar(file) {
   try {
-    toast("Subiendo foto…");
+    toast("Subiendo foto…", false, true);
     const bmp = await createImageBitmap(file);
     const side = Math.min(bmp.width, bmp.height);
     const cv = document.createElement("canvas");
@@ -641,7 +650,7 @@ function viewVotar() {
     }),
     open && changes.length
       ? h("div", { class: "savebar" }, h("button", { class: "btn", disabled: S.saving, onclick: () => saveVotes(y, changes) },
-          S.saving ? "Guardando…" : `Guardar ${changes.length} ${changes.length === 1 ? "voto" : "votos"}`))
+          S.saving ? [walker("mini"), "Guardando…"] : `Guardar ${changes.length} ${changes.length === 1 ? "voto" : "votos"}`))
       : null,
   ];
 }
@@ -1219,7 +1228,7 @@ function viewResultados() {
     presYears.length > 1 ? yearChips(y, presYears, (yy) => { S.resYear = yy; S.results = null; fetchResults(); render(); }) : null,
     h("div", { class: "banner pub" }, "Solo los presentadores de " + y + " ven esta pantalla."),
   ];
-  if (!r) return [head, h("div", { class: "empty" }, "Cargando…")];
+  if (!r) return [head, loader("Contando los votos…")];
   if (r.error) return [head, h("div", { class: "empty" }, r.error)];
 
   const counts = r.counts || [];
