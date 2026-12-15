@@ -1,0 +1,40 @@
+/* =====================================================================
+   ENTREGA DE PREMIOS — pantalla para proyectar (usa la base .qtv de quiz.css)
+   ===================================================================== */
+.aw-main { min-height: 0; padding: calc(var(--u) * 3) calc(var(--u) * 5) calc(var(--u) * 1); display: grid; }
+.aw h1, .aw h2 { line-height: .92; }
+.aw-cover { display: grid; justify-items: center; align-content: center; text-align: center; }
+.aw-cover .petardo { height: calc(var(--u) * 19); width: auto; animation: wobble 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.aw-cover h1 { font-size: calc(var(--u) * 13); }
+.aw-cover p { margin: 0; font-family: var(--display); font-size: calc(var(--u) * 6); color: var(--text2); }
+.aw-cover .aw-warn { font-family: Inter, sans-serif; font-size: calc(var(--u) * 1.6); font-weight: 700; color: var(--bad); margin-top: 1em; }
+.aw h1 { background: linear-gradient(180deg, var(--title-a), var(--title-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.aw-stage { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(var(--u) * 5); min-height: 0; }
+.aw-faces { display: grid; gap: calc(var(--u) * 1.5); }
+.aw-face { --f: calc(var(--u) * 44); width: var(--f); height: var(--f); border-radius: calc(var(--f) * .08); overflow: hidden; display: grid; place-items: center; background: var(--card2); color: var(--accent); }
+.aw-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.aw-face span { font-family: var(--display); font-size: calc(var(--f) * .5); line-height: 1; }
+.aw-face svg.i { width: 45%; height: 45%; stroke-width: 1.2; opacity: .5; }
+.aw-q span { animation: pulse 1.6s ease-in-out infinite; }
+.n2 .aw-faces { grid-template-columns: 1fr 1fr; } .n2 .aw-face { --f: calc(var(--u) * 27); }
+.n3 .aw-faces, .n4 .aw-faces { grid-template-columns: 1fr 1fr; } .n3 .aw-face, .n4 .aw-face { --f: calc(var(--u) * 21); }
+.on .aw-face { animation: aw-in .7s cubic-bezier(.2, .9, .3, 1.2) both; box-shadow: 0 0 0 calc(var(--u) * .5) var(--g1), 0 0 calc(var(--u) * 8) var(--glow1); }
+@keyframes aw-in { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+.aw-text { min-width: 0; }
+.aw-text p { margin: 0; font-size: calc(var(--u) * 3); font-weight: 600; color: var(--text2); }
+.aw-cat { display: flex; align-items: center; gap: calc(var(--u) * 1.2); margin-bottom: calc(var(--u) * 1.5); font-size: calc(var(--u) * 2); font-weight: 600; color: var(--text2); }
+.aw-ico { display: grid; place-items: center; flex: none; width: calc(var(--u) * 6); height: calc(var(--u) * 6); border-radius: 33%; background: var(--tint); color: var(--accent); }
+.aw-ico svg.i { width: 62%; height: 62%; }
+.aw-text h2 { font-size: calc(var(--u) * 9); text-wrap: balance; }
+.on .aw-text h2 { font-size: calc(var(--u) * 6); }
+.aw-text h1 { font-size: calc(var(--u) * 14); margin: calc(var(--u) * 1) 0; animation: fadeUp .5s .35s ease both; overflow-wrap: break-word; }
+.aw-text h1.sm { font-size: calc(var(--u) * 10); } .aw-text h1.xs { font-size: calc(var(--u) * 6); }
+.aw-text .aw-votes { font-size: calc(var(--u) * 2); }
+
+.aw-end { display: grid; grid-template-rows: auto 1fr; gap: calc(var(--u) * 3); }
+.aw-end h1 { font-size: calc(var(--u) * 7); }
+.aw-all { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 2) calc(var(--u) * 3); align-content: center; }
+.aw-all > div { display: flex; align-items: center; gap: calc(var(--u) * 1.4); min-width: 0; }
+.aw-all small { display: block; font-size: calc(var(--u) * 1.4); color: var(--text2); }
+.aw-all b { font-size: calc(var(--u) * 2.2); line-height: 1.1; }

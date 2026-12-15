@@ -1,6 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createQuiz } from "./quiz.js?v=202612151500";
+import { createAwards } from "./awards.js?v=202612151700";
+import { createQuiz } from "./quiz.js?v=202612151700";
 
 const $app = document.getElementById("app");
 
@@ -329,6 +330,9 @@ async function start() {
 const PARAMS = new URLSearchParams(location.search);
 const IS_SCREEN = PARAMS.get("pantalla") === "quiz";
 const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, confetti, toggle, render, year: 2026, isScreen: IS_SCREEN }) : null;
+// ?pantalla=premios = entrega de premios para proyectar (solo presentadores)
+const IS_AWARDS = PARAMS.get("pantalla") === "premios";
+const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, confetti, votingOpen }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
@@ -433,8 +437,10 @@ function setTab(tab) {
 function render() {
   if (!S.me) return;
   const tv = IS_SCREEN && quiz.visible();
-  document.body.classList.toggle("tv", tv);
+  const aw = IS_AWARDS && S.presenterYears.has(S.resYear);
+  document.body.classList.toggle("tv", tv || aw);
   if (tv) { $app.replaceChildren(quiz.screen()); return; }
+  if (aw) { const el = awards.screen(); if (!el.isConnected) $app.replaceChildren(el); return; }
   if (S.tab !== "perfil" && !tabsList().some(([k]) => k === S.tab)) S.tab = "votar";
   const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin, perfil: viewPerfil }[S.tab]();
   const light = resolvedTheme() === "light";
@@ -534,8 +540,8 @@ async function uploadAvatar(file) {
     const bmp = await createImageBitmap(file);
     const side = Math.min(bmp.width, bmp.height);
     const cv = document.createElement("canvas");
-    cv.width = cv.height = 512;
-    cv.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 512, 512);
+    const px = (cv.width = cv.height = Math.min(1024, side)); // se proyecta en grande en la entrega de premios
+    cv.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, px, px);
     const blob = await new Promise((res) => cv.toBlob(res, "image/jpeg", 0.85));
     const path = `${S.me.member_id}/avatar-${Date.now()}.jpg`;
     const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
@@ -1228,6 +1234,7 @@ function viewResultados() {
         h("div", { class: "big-num" }, pct + "%")),
       h("div", { class: "progress" }, h("i", { style: `width:${pct}%` }))),
 
+    h("button", { class: "btn block", style: "margin-top:14px", onclick: awards.open }, "Proyectar la entrega de premios"),
     h("div", { class: "seg", style: "margin-top:14px" },
       h("button", { class: S.reveal ? "" : "on", onclick: () => { S.reveal = false; render(); } }, "Todo en vivo"),
       h("button", { class: S.reveal ? "on" : "", onclick: () => { S.reveal = true; S.revealShown = false; render(); } }, "Uno por uno")),

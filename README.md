@@ -8,6 +8,7 @@ App web para celular para votar los premios LBDP todos los años.
 - **LBDP Day**: agenda del día (marca qué pasa ahora) y torneo de beer pong: marcador en vivo (+1 por jugador, deshacer), MVP por vasos, partidos con llave automática (repechaje del comodín, semis y final) y tabla de grupos.
 - **Quiz** (dentro de LBDP Day, oculto hasta que el admin lo desbloquea): preguntas por tiempo desde el celular, con puntaje según velocidad, tablero y podio. La pantalla para proyectar es `?pantalla=quiz`.
 - **Resultados**: solo para los presentadores del año. Se ve todo en vivo o un premio por vez con un botón "Revelar".
+- **Entrega de premios** (`?pantalla=premios`, solo presentadores): para proyectar; un premio por vez, suspenso y foto gigante del ganador.
 - **Admin**: ediciones, votación, usuarios, premios, integrantes, presentadores y ganadores.
 
 - **Mi perfil** (tocando tu foto arriba a la derecha): foto estilo WhatsApp, nombre, info, modo oscuro/claro/automático y contraseña.
