@@ -40,3 +40,6 @@ create policy avatars_own_delete on storage.objects for delete to authenticated
 drop policy if exists avatars_own_select on storage.objects;
 create policy avatars_own_select on storage.objects for select to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select member_id::text from public.profiles where user_id = auth.uid()));
+
+-- Recibidos: título de cada uno (se edita en Admin → Gente)
+alter table public.members add column if not exists degree text;

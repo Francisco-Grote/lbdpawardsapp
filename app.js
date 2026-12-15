@@ -126,7 +126,7 @@ const ICONS = {
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
   chev: '<path d="m9 18 6-6-6-6"/>', back: '<path d="m15 18-6-6 6-6"/>',
-  check: '<path d="M20 6 9 17l-5-5"/>', shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>', cap: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 10v6"/>', shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   crown: '<path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M5 20h14"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -463,7 +463,8 @@ function viewPerfil() {
       h("div", { class: "prof-ring" }, avatar(S.me.member_id, 136),
         h("button", { class: "prof-cam", "aria-label": "Cambiar foto de perfil", onclick: photoSheet }, icon("camera"))),
       h("div", null, h("div", { class: "prof-name" }, me?.name ?? "¿?"),
-        h("div", { class: "prof-sub" }, "@" + S.me.username + (S.presenterYears.size ? " · Presentador" : "") + (S.me.is_admin ? " · Admin" : "")))),
+        h("div", { class: "prof-sub" }, "@" + S.me.username + (S.presenterYears.size ? " · Presentador" : "") + (S.me.is_admin ? " · Admin" : "")),
+        me?.degree ? h("div", { class: "prof-deg" }, icon("cap", 16), "Recibido: " + me.degree) : null)),
     h("div", { class: "list" },
       row("user", "Nombre (como te ven todos)", me?.name ?? "", async () => {
         const v = await promptModal("Tu nombre", "Así te van a ver todos en la app.", "Nombre", "Guardar", me?.name ?? "");
@@ -693,11 +694,28 @@ function viewHistorico() {
   return [
     pageHead("Histórico", "Todos los ganadores desde 2021."),
     h("div", { class: "dd-row" },
-      dropdown("Ver", S.hist, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking general"]], (v) => { S.hist = v; render(); }),
+      dropdown("Ver", S.hist, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking general"], ["recibidos", "Recibidos"]], (v) => { S.hist = v; render(); }),
       S.hist === "anio" ? yearChips(S.histYear, years(), (yy) => { S.histYear = yy; render(); })
         : S.hist === "premio" ? dropdown("Premio", S.histCat, S.categories.slice().sort((a, b) => a.sort_order - b.sort_order).map((c) => [c.id, c.name]), (v) => { S.histCat = Number(v); render(); })
         : null),
-    { anio: histPorAnio, premio: histPorPremio, ranking: histRanking }[S.hist](),
+    { anio: histPorAnio, premio: histPorPremio, ranking: histRanking, recibidos: histRecibidos }[S.hist](),
+  ];
+}
+
+function histRecibidos() {
+  const grads = S.members.filter((m) => m.degree).sort(byName);
+  if (!grads.length) return h("div", { class: "empty" }, "Todavía no hay recibidos cargados.");
+  return [
+    h("div", { class: "card hero" },
+      h("span", { class: "cat-ic big", style: "width:58px;height:58px;border-radius:19px" }, icon("cap", 30)),
+      h("div", { class: "hero-name" }, grads.length + " recibidos"),
+      h("div", { class: "muted small" }, "Los del grupo que ya tienen el título")),
+    h("div", { class: "card" }, grads.map((m) => h("div", { class: "rank wav" },
+      icon("cap", 20), avatar(m.id, 40),
+      h("div", null, h("div", { class: "name" }, m.name), h("div", { class: "det" }, m.degree)),
+      h("span"))),
+    ),
+    h("p", { class: "muted small" }, "El admin carga los títulos en Admin → Gente."),
   ];
 }
 
@@ -1476,6 +1494,8 @@ function adminIntegrantes() {
         h("div", { class: "cat" }, h("b", null, m.name), h("small", null, m.active ? "" : "ex integrante")),
         h("input", { class: "input", style: "margin-bottom:10px", value: m.aka || "", placeholder: "Otros nombres (ej. Nachito)",
           onchange: (e) => run(sb.from("members").update({ aka: e.target.value.trim() || null }).eq("id", m.id), "Guardado") }),
+        h("input", { class: "input", style: "margin-bottom:10px", value: m.degree || "", placeholder: "Título si se recibió (ej. Arquitecto)",
+          onchange: (e) => run(sb.from("members").update({ degree: e.target.value.trim() || null }).eq("id", m.id), "Guardado") }),
         h("div", { class: "row" }, h("span", null, "Está en el grupo"), toggle(m.active, (v) => run(sb.from("members").update({ active: v }).eq("id", m.id)))),
         h("div", { class: "row" }, h("span", null, "Se lo puede votar"), toggle(m.nominable, (v) => run(sb.from("members").update({ nominable: v }).eq("id", m.id)))))),
   ];

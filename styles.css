@@ -418,3 +418,6 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .cat-ic.done { background: var(--ok-bg); color: var(--ok); }
 .cat-ic.big { background: var(--grad); color: #fff; box-shadow: var(--btn-shadow); }
 .wl-cat { display: inline-flex; align-items: center; gap: 10px; }
+.prof-deg { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; padding: 6px 12px; border-radius: 999px; background: var(--tint); color: var(--accent); font-size: 13px; font-weight: 700; }
+.rank.wav > svg.i { color: var(--accent); justify-self: center; }
+.cat-ic svg.i { width: 56%; height: 56%; }
