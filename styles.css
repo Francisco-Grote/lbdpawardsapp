@@ -76,7 +76,7 @@ main.anim > * { animation: fadeUp .28s ease both; }
 .logo { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-family: var(--display); font-size: 76px; line-height: .9; letter-spacing: 4px; }
 .logo .lg-t { background: linear-gradient(180deg, var(--title-a), var(--title-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .logo span.lg-s { display: block; font-size: 34px; letter-spacing: 14px; color: var(--muted); }
-.logo .petardo { width: 64px; height: 64px; }
+.logo .petardo { height: 170px; width: auto; margin-bottom: 8px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
 .login form { width: 100%; max-width: 340px; margin-top: 30px; display: grid; gap: 12px; }
 .login .hint { color: var(--muted); font-size: 13px; text-align: center; margin-top: 8px; }
 
@@ -89,8 +89,8 @@ header.top {
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.brand .petardo { width: 28px; height: 28px; flex: none; }
-.brand-t { font-family: var(--display); font-size: 28px; letter-spacing: 2px; line-height: 1; white-space: nowrap;
+.brand .petardo { height: 40px; width: auto; flex: none; margin: -4px 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
+.brand-t { font-family: var(--display); font-size: 26px; letter-spacing: 1.5px; line-height: 1; white-space: nowrap;
   background: linear-gradient(180deg, var(--title-a), var(--title-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand small { display: block; font-family: Inter, system-ui, sans-serif; color: var(--muted); font-size: 12px; letter-spacing: 0; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hdr-actions { display: flex; align-items: center; gap: 8px; }
@@ -390,7 +390,7 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 /* ---------- Revelación de premios ---------- */
 .reveal-stage { position: relative; text-align: center; padding: 18px 12px 14px; overflow: hidden; border-radius: 28px; margin-bottom: 14px;
   background: radial-gradient(60% 55% at 50% 30%, var(--glow1), transparent 75%), var(--card); border: 1px solid var(--line); }
-.reveal-stage .petardo { width: 104px; height: 104px; }
+.reveal-stage .petardo { height: 150px; width: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
 .rv-kicker { font-size: 12px; font-weight: 800; letter-spacing: 3px; color: var(--muted); margin: 6px 0; }
 .reveal-title { font-family: var(--display); font-size: 60px; letter-spacing: 1px; line-height: .92; margin: 4px 0;
   background: linear-gradient(180deg, var(--title-a), var(--title-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -403,4 +403,5 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .rv-dots span.on { background: var(--g1); }
 .conf-wrap { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
 .conf { position: absolute; top: 0; width: 9px; height: 15px; border-radius: 2px; animation: fall 2.6s linear forwards; }
-.petardo .spark { transform-origin: 70px 14px; animation: flick .35s ease-in-out infinite; }
+@keyframes wobble { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.reveal-stage .petardo { animation: wobble 1.6s ease-in-out infinite; transform-origin: 50% 90%; }

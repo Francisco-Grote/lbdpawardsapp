@@ -142,14 +142,9 @@ function icon(name, size = 20) {
   svg.innerHTML = ICONS[name] || "";
   return svg;
 }
-let petN = 0;
+// Logo del grupo: el petardo de LBDP (logo.png, fondo transparente con borde blanco tipo sticker)
 function petardo(cls = "petardo") {
-  const n = ++petN;
-  const svg = document.createElementNS(SVGNS, "svg");
-  svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("class", cls);
-  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Petardo");
-  svg.innerHTML = `<defs><linearGradient id="pg${n}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1D4ED8"/><stop offset=".55" stop-color="#3B9BFF"/><stop offset="1" stop-color="#1E40AF"/></linearGradient><radialGradient id="sp${n}"><stop offset="0" stop-color="#FFF6D6"/><stop offset=".4" stop-color="#FFB020"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient></defs><g transform="rotate(-18 50 60)"><rect x="36" y="42" width="28" height="50" rx="7" fill="url(#pg${n})"/><rect x="36" y="55" width="28" height="7" fill="#fff" opacity=".92"/><rect x="36" y="75" width="28" height="7" fill="#fff" opacity=".92"/><ellipse cx="50" cy="42" rx="14" ry="4" fill="#7DD3FC"/><path d="M50 42 C50 30 58 28 60 18" fill="none" stroke="#B5C3DB" stroke-width="3" stroke-linecap="round"/></g><g class="spark"><circle cx="70" cy="14" r="13" fill="url(#sp${n})"/><path d="M70 2v6M70 20v6M58 14h6M76 14h6M62 6l4 4M78 22l-4-4M78 6l-4 4M62 22l4-4" stroke="#FFD166" stroke-width="2.2" stroke-linecap="round"/></g>`;
-  return svg;
+  return h("img", { src: "logo.png", class: cls, alt: "LBDP", draggable: "false" });
 }
 const initials = (name) => { const w = (name || "?").trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
 function avatar(id, size = 36, extra = "") {
