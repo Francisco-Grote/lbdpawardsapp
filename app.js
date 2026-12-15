@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createQuiz } from "./quiz.js?v=202612151500";
+import { createQuiz } from "./quiz.js?v=202612151430";
 
 const $app = document.getElementById("app");
 

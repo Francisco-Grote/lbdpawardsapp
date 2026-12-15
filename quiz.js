@@ -282,9 +282,10 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
     return true;
   }
   async function move(i, d) {
-    const ids = questions.map((q) => q.id);
-    [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
-    const res = await Promise.all(ids.map((id, n) => sb.from("quiz_questions").update({ sort_order: (n + 1) * 10 }).eq("id", id)));
+    const a = questions[i], b = questions[i + d];
+    const set = (q, n) => sb.from("quiz_questions").update({ sort_order: n }).eq("id", q.id);
+    const order = [...questions]; order[i] = b; order[i + d] = a;
+    const res = await Promise.all(a.sort_order !== b.sort_order ? [set(a, b.sort_order), set(b, a.sort_order)] : order.map((q, n) => set(q, (n + 1) * 10)));
     const bad = res.find((r) => r.error);
     if (bad) fail(bad.error, "No se pudo reordenar");
     await loadAdmin(); render();
@@ -326,6 +327,8 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
         h("button", { class: "btn block", onclick: openScreen }, "Abrir pantalla para proyectar"),
         h("button", { class: "btn ghost block", onclick: reset }, "Reiniciar puntos")),
       h("h3", null, `Preguntas (${questions.length})`),
+      h("button", { class: "btn block", style: "margin-bottom:12px", onclick: () => editor(null) }, "Agregar pregunta"),
+      questions.length ? null : h("div", { class: "empty" }, "Todavía no hay preguntas. Cargá todas las que quieras."),
       questions.map((q, i) => h("div", { class: "card" },
         h("div", { class: "qz-aq" }, h("b", null, `${i + 1}. ${q.question}`),
           h("div", { class: "small" }, q.options.map((o, n) => h("div", { class: n === q.correct ? "qz-correct" : "muted" }, `${LETTERS[n]}. ${o}${n === q.correct ? " ✓" : ""}`)))),
@@ -335,7 +338,6 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
             small("up", "Subir", () => move(i, -1), i === 0), small("down", "Bajar", () => move(i, 1), i === questions.length - 1),
             small("pencil", "Editar", () => editor(q)),
             small("trash", "Borrar", async () => { if (await confirmModal("Borrar pregunta", q.question, "Borrar", true)) save(sb.from("quiz_questions").delete().eq("id", q.id), "Pregunta borrada"); }))))),
-      h("button", { class: "btn block", onclick: () => editor(null) }, "Agregar pregunta"),
     ];
   }
 
