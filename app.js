@@ -1270,7 +1270,6 @@ function revealView(y, counts) {
       h("div", { class: "rv-kicker" }, `PREMIO ${S.revealIdx + 1} DE ${cats.length}`),
       petardo(),
       h("div", { class: "rv-kicker" }, "Y EL PREMIO"),
-      h("div", { style: "display:flex;justify-content:center;margin:6px 0 2px" }, catBadge(c.name, 58, "big")),
       h("div", { class: "reveal-title" }, c.name),
       c.description ? h("p", { class: "muted small", style: "margin:2px 0 0" }, c.description) : null,
       h("div", { class: "rv-kicker", style: "margin-top:10px" }, "ES PARA…"),

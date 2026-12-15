@@ -390,7 +390,7 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 /* ---------- Revelación de premios ---------- */
 .reveal-stage { position: relative; text-align: center; padding: 18px 12px 14px; overflow: hidden; border-radius: 28px; margin-bottom: 14px;
   background: radial-gradient(60% 55% at 50% 30%, var(--glow1), transparent 75%), var(--card); border: 1px solid var(--line); }
-.reveal-stage .petardo { height: 150px; width: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
+.reveal-stage .petardo { height: 84px; width: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
 .rv-kicker { font-size: 12px; font-weight: 800; letter-spacing: 3px; color: var(--muted); margin: 6px 0; }
 .reveal-title { font-family: var(--display); font-size: 60px; letter-spacing: 1px; line-height: .92; margin: 4px 0;
   background: linear-gradient(180deg, var(--title-a), var(--title-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
