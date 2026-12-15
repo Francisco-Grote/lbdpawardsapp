@@ -182,7 +182,7 @@ export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avat
       B.tables.map((t) => [h("h3", null, t.name), h("div", { class: "card" },
         h("div", { class: "gt gt-head" }, h("span", null, "Pareja"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Dif.")),
         t.rows.map((r) => { const d = r.pf - r.pc; return h("div", { class: "gt ft-gt" },
-          h("span", null, duo(r.ids, 40), h("span", { class: "ft-nm" }, h("b", null, name(r.ids)),
+          h("span", null, duo(r.ids, 32), h("span", { class: "ft-nm" }, h("b", null, name(r.ids)),
             isAdmin() ? h("button", { class: "ft-link", onclick: () => editPair(r) }, "Cambiar pareja") : null)),
           h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, d > 0 ? "+" + d : String(d))); }))]),
       partnerCard(B, can),

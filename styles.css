@@ -447,6 +447,8 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .seg.days small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; opacity: .75; }
 .ft-pair { display: flex; align-items: center; gap: 12px; }
 .ft-gt > span:first-child { gap: 10px; min-width: 0; }
+.gt .ft-nm { text-align: left; }
+.gt.ft-gt, .gt-head:has(+ .ft-gt) { grid-template-columns: 1fr 24px 24px 34px; }
 .ft-nm { display: grid; justify-items: start; gap: 2px; min-width: 0; line-height: 1.2; }
 .ft-link { padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 600; }
 .ft-choose { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
