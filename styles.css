@@ -405,3 +405,10 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .conf { position: absolute; top: 0; width: 9px; height: 15px; border-radius: 2px; animation: fall 2.6s linear forwards; }
 @keyframes wobble { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 .reveal-stage .petardo { animation: wobble 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+
+/* ---------- Desplegables ---------- */
+.dd { display: grid; gap: 6px; margin-bottom: 14px; min-width: 0; }
+.dd-l { font-size: 11px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); padding-left: 4px; }
+.dd select.input { height: 50px; padding: 0 40px 0 14px; font-weight: 700; font-size: 16px; border-radius: 16px; box-shadow: var(--shadow); }
+.dd-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.dd-row .dd { margin-bottom: 0; }

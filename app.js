@@ -525,9 +525,14 @@ function passwordSheet() {
   p1.focus();
 }
 
-const yearChips = (current, list, onPick) =>
-  h("div", { class: "chips" }, list.map((y) =>
-    h("button", { class: "chip" + (y === current ? " on" : ""), onclick: () => onPick(y) }, String(y))));
+// Desplegable (select nativo: en el celular abre la lista del sistema, sin scroll al costado)
+function dropdown(label, value, options, onChange) {
+  return h("label", { class: "dd" }, h("span", { class: "dd-l" }, label),
+    h("select", { class: "input", value: String(value ?? ""), onchange: (e) => onChange(e.target.value) },
+      options.map(([v, l]) => h("option", { value: String(v) }, l))));
+}
+const yearChips = (current, list, onPick, label = "Año") =>
+  dropdown(label, current, list.map((y) => [y, String(y)]), (v) => onPick(Number(v)));
 
 // ---------------------------------------------------------------------------
 // VOTAR
@@ -657,8 +662,11 @@ function viewMisVotos() {
 function viewHistorico() {
   return [
     pageHead("Histórico", "Todos los ganadores desde 2021."),
-    h("div", { class: "seg" }, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking"]].map(([k, l]) =>
-      h("button", { class: S.hist === k ? "on" : "", onclick: () => { S.hist = k; render(); } }, l))),
+    h("div", { class: "dd-row" },
+      dropdown("Ver", S.hist, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking general"]], (v) => { S.hist = v; render(); }),
+      S.hist === "anio" ? yearChips(S.histYear, years(), (yy) => { S.histYear = yy; render(); })
+        : S.hist === "premio" ? dropdown("Premio", S.histCat, S.categories.slice().sort((a, b) => a.sort_order - b.sort_order).map((c) => [c.id, c.name]), (v) => { S.histCat = Number(v); render(); })
+        : null),
     { anio: histPorAnio, premio: histPorPremio, ranking: histRanking }[S.hist](),
   ];
 }
@@ -668,7 +676,6 @@ function histPorAnio() {
   const e = edition(y);
   const cats = catsForYear(y);
   return [
-    yearChips(y, years(), (yy) => { S.histYear = yy; render(); }),
     e?.venue ? h("p", { class: "muted" }, "Sede: " + e.venue) : null,
     !isPublished(y)
       ? h("div", { class: "empty" }, "Los premios " + y + " todavía no se entregaron.")
@@ -696,8 +703,6 @@ function histPorPremio() {
   let pos = 0, prev = null;
 
   return [
-    h("div", { class: "chips" }, cats.map((c) =>
-      h("button", { class: "chip" + (c.id === cid ? " on" : ""), onclick: () => { S.histCat = c.id; render(); } }, c.name))),
     category(cid)?.description ? h("p", { class: "muted" }, category(cid).description) : null,
     h("h3", null, "Ganadores por año"),
     h("div", { class: "card" }, pubYears.length ? pubYears.map((y) => {
@@ -1289,8 +1294,7 @@ function viewAdmin() {
   const secs = [["ediciones", "Ediciones"], ["usuarios", "Usuarios"], ["premios", "Premios"], ["integrantes", "Gente"], ["presentadores", "Presentan"], ["ganadores", "Ganadores"]];
   return [
     pageHead("Admin", "Ediciones, usuarios, premios y gente del grupo."),
-    h("div", { class: "chips" }, secs.map(([k, l]) =>
-      h("button", { class: "chip" + (S.adminSec === k ? " on" : ""), onclick: () => { S.adminSec = k; render(); } }, l))),
+    dropdown("Sección", S.adminSec, secs, (v) => { S.adminSec = v; render(); }),
     { ediciones: adminEdiciones, usuarios: adminUsuarios, premios: adminPremios, integrantes: adminIntegrantes, presentadores: adminPresentadores, ganadores: adminGanadores }[S.adminSec](),
   ];
 }
