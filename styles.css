@@ -88,22 +88,22 @@ header.top {
   background: var(--glass); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.brand .petardo { height: 40px; width: auto; flex: none; margin: -4px 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
-.brand-t { font-family: var(--display); font-size: 26px; letter-spacing: 1.5px; line-height: 1; white-space: nowrap;
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.brand .petardo { height: 40px; width: 21px; object-fit: contain; flex: none; margin: -4px 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
+.brand-t { font-family: var(--display); font-size: 26px; letter-spacing: 1.5px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: clip;
   background: linear-gradient(180deg, var(--title-a), var(--title-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand small { display: block; font-family: Inter, system-ui, sans-serif; color: var(--muted); font-size: 12px; letter-spacing: 0; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hdr-actions { display: flex; align-items: center; gap: 8px; }
+.hdr-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .icon-btn {
-  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; border-radius: 20px; border: 0; padding: 0;
   background: var(--soft); color: var(--text2);
 }
 .icon-btn.eye.off { color: var(--muted); }
-.me-btn { border: 0; padding: 0; background: none; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--g1); }
+.me-btn { flex: none; width: 38px; height: 38px; display: inline-flex; border: 0; padding: 0; background: none; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--g1); }
 
 /* ---------- Avatar ---------- */
-.av { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; overflow: hidden;
+.av { aspect-ratio: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; overflow: hidden;
   background: var(--tint); color: var(--accent); font-weight: 800; letter-spacing: .3px; }
 .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av.grad { background: linear-gradient(145deg, var(--title-a), var(--g2)); color: #fff; }
