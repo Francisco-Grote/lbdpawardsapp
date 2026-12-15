@@ -214,7 +214,7 @@ async function start() {
   S.histCat = S.histCat ?? S.categories.slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.id;
   S.resYear = S.resYear ?? [...S.presenterYears].sort((a, b) => b - a)[0] ?? null;
   S.adminYear = S.adminYear ?? ys[0];
-  if (!S.tabPicked && daysToEvent() === 0) { S.tab = "hoy"; const n = new Date(); S.hoySec = n >= dayTime("15:30") && n < dayTime("17:45") ? "beerpong" : "agenda"; }
+  if (!S.tabPicked && daysToEvent() === 0) { S.tab = "hoy"; const n = new Date(); S.hoySec = n >= dayTime("17:00") && n < dayTime("19:15") ? "beerpong" : "agenda"; }
   subscribeRealtime();
   await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes()]);
   render();
@@ -588,12 +588,12 @@ function histRanking() {
 const DAY = {
   date: "2026-12-19", venue: "Italia",
   items: [
-    { from: "13:30", to: "14:00", title: "Llegada a la sede", note: "Llegada tarde = shot" },
-    { from: "14:00", to: "15:30", title: "Torneo de fútbol tenis" },
-    { from: "15:30", to: "17:30", title: "Torneo de beer pong", bp: true },
-    { from: "17:30", to: "19:00", title: "Arrancamos el fuego + merienda" },
-    { from: "19:00", to: "20:00", title: "Comida" },
-    { from: "20:00", to: "21:30", title: "Entrega de premios", note: "LBDP Awards 2026" },
+    { from: "14:00", to: "15:00", title: "Llegada a la sede", note: "Llegada tarde = shot" },
+    { from: "15:30", to: "17:00", title: "Torneo de fútbol tenis" },
+    { from: "17:00", to: "19:00", title: "Torneo de beer pong", bp: true },
+    { from: "19:00", to: "20:00", title: "Cena" },
+    { from: "21:00", to: "22:30", title: "Entrega de premios", note: "LBDP Awards 2026" },
+    { from: "22:30", to: "23:59", title: "Post: ¿Quién es Paco?", note: "Y salida", open: true },
   ],
 };
 const dayTime = (hhmm) => new Date(`${DAY.date}T${hhmm}:00-03:00`);
@@ -616,8 +616,8 @@ function viewAgenda() {
   const nextIdx = items.findIndex((it) => now < it.start);
   const d = daysToEvent();
   let banner;
-  if (d > 1) banner = h("div", { class: "banner pub" }, `⏳ Faltan ${d} días. Llegada 13:30 en punto: el que llega tarde toma shot.`);
-  else if (d === 1) banner = h("div", { class: "banner pub" }, "🔥 ¡Es mañana! Llegada 13:30 en punto: el que llega tarde toma shot.");
+  if (d > 1) banner = h("div", { class: "banner pub" }, `⏳ Faltan ${d} días. Llegada 14:00 en punto: el que llega tarde toma shot.`);
+  else if (d === 1) banner = h("div", { class: "banner pub" }, "🔥 ¡Es mañana! Llegada 14:00 en punto: el que llega tarde toma shot.");
   else if (d === 0 && nowIdx >= 0) banner = h("div", { class: "banner open" }, "🟢 Ahora: " + items[nowIdx].title);
   else if (d === 0 && nextIdx >= 0) banner = h("div", { class: "banner pub" }, "⏰ Lo próximo: " + items[nextIdx].title + " a las " + items[nextIdx].from);
   else if (d <= 0) banner = h("div", { class: "banner closed" }, "Terminó el LBDP Day. ¡Hasta el año que viene!");
@@ -628,7 +628,7 @@ function viewAgenda() {
     h("div", { class: "timeline" }, items.map((it, i) => {
       const state = d === 0 && i === nowIdx ? "now" : d === 0 && i === nextIdx ? "next" : (d < 0 || (d === 0 && now >= it.end)) ? "past" : "";
       return h("div", { class: "tl-item " + state },
-        h("div", { class: "tl-time" }, h("b", null, it.from), h("span", null, it.to)),
+        h("div", { class: "tl-time" }, h("b", null, it.from), it.open ? null : h("span", null, it.to)),
         h("div", { class: "tl-body" },
           h("div", { class: "tl-title" }, it.title,
             state === "now" ? h("span", { class: "pill live-pill" }, "AHORA") : null,
