@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612152000";
-import { createQuiz } from "./quiz.js?v=202612152000";
+import { createAwards } from "./awards.js?v=202612152100";
+import { createQuiz } from "./quiz.js?v=202612152100";
 
 const $app = document.getElementById("app");
 
@@ -149,9 +149,12 @@ function icon(name, size = 20) {
 function petardo(cls = "petardo") {
   return h("img", { src: "logo.png", class: cls, alt: "LBDP", draggable: "false" });
 }
-// El petardo caminando, con la llamita prendida: para todo lo que sea carga o espera
-const WALKER = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "logo.png" : "petardo-camina.svg";
-const walker = (cls = "") => h("img", { src: WALKER, class: "walker " + cls, alt: "", draggable: "false" });
+// El petardo animado: en cargas y esperas corre y salta los premios; "logo" = versión angosta del
+// encabezado; "mini" = solo camina (botones y avisos). Con "reducir movimiento" queda quieto.
+const STILL = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const walker = (cls = "") => h("img", {
+  src: STILL ? "logo.png" : cls === "mini" ? "petardo-camina.svg" : cls === "logo-run" ? "petardo-logo.svg" : "petardo-salta.svg",
+  class: "walker " + cls, alt: "", draggable: "false" });
 const loader = (text, ...extra) => h("div", { class: "loader", role: "status" }, walker(), h("p", null, text), extra);
 const initials = (name) => { const w = (name || "?").trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
 function avatar(id, size = 36, extra = "") {
@@ -454,7 +457,7 @@ function render() {
   const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin, perfil: viewPerfil }[S.tab]();
   const light = resolvedTheme() === "light";
   const header = h("header", { class: "top" },
-    h("div", { class: "brand" }, walker(), h("div", { style: "min-width:0" }, h("div", { class: "brand-t" }, "LBDP AWARDS"), h("small", null, "@" + S.me.username))),
+    h("div", { class: "brand" }, walker("logo-run"), h("div", { style: "min-width:0" }, h("div", { class: "brand-t" }, "LBDP AWARDS"), h("small", null, "@" + S.me.username))),
     h("div", { class: "hdr-actions" },
       h("button", { class: "icon-btn", "aria-label": light ? "Pasar a modo oscuro" : "Pasar a modo claro", onclick: () => setTheme(light ? "dark" : "light") }, icon(light ? "moon" : "sun", 19)),
       h("button", {

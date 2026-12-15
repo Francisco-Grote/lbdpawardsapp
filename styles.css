@@ -423,15 +423,15 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .cat-ic svg.i { width: 56%; height: 56%; }
 
 /* ---------- Petardo caminando (cargas y esperas) ---------- */
-.walker { display: inline-block; width: auto; height: 190px; flex: none; }
+.walker { display: inline-block; width: auto; height: 250px; max-width: 100%; object-fit: contain; flex: none; }
 .walker.mini { height: 34px; margin: -6px 0; vertical-align: middle; }
 .loader { display: grid; justify-items: center; gap: 14px; padding: 34px 12px; text-align: center; color: var(--muted); font-weight: 600; }
 .loader p { margin: 0; }
 .splash { gap: 18px; }
-.splash .loader .walker { height: min(300px, 45dvh); }
+.splash .loader .walker { height: min(380px, 52dvh); }
 #toast.wait { display: flex; align-items: center; gap: 10px; }
 
 /* Logo del encabezado: más grande y caminando, sin agrandar la barra */
 .brand { overflow: visible; }
-.brand .walker { height: 60px; margin: -8px 0; }
+.brand .walker { height: 78px; margin: -14px -4px -13px -8px; max-width: none; }
 @media (max-width: 350px) { .brand-t { font-size: 21px; letter-spacing: .5px; } }

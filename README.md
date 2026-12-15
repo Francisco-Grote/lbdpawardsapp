@@ -19,5 +19,5 @@ Stack: HTML/JS sin build + [Supabase](https://supabase.com) (Postgres, Auth y Re
 - `supabase/beerpong.sql`: tablas del torneo de beer pong (partidos, vasos, anotadores) y fixture 2026.
 - `supabase/perfil.sql`: foto e info de perfil (bucket público `avatars`, cada uno escribe solo en su carpeta).
 - `supabase/quiz.sql`: tablas y funciones del quiz. Las preguntas no van al repo (es público): se cargan en Admin → Quiz.
-- `petardo-camina.svg`: el logo animado (camina y flamea) para cargas y esperas.
+- `petardo-salta.svg` (cargas y esperas: salta los premios), `petardo-logo.svg` (encabezado) y `petardo-camina.svg` (botones y avisos): el logo animado.
 - `config.js`: URL y anon key de Supabase (la anon key es pública por diseño).

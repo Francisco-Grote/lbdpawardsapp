@@ -131,6 +131,6 @@ main:has(.qz-play) :is(.page-head, .seg), body:has(.qz-play) nav.tabs { display:
 
 /* Petardo caminando */
 .qz-wait { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.hero > .walker { height: 190px; margin-bottom: 6px; }
-.t-walk { height: calc(var(--u) * 26); }
+.hero > .walker { height: 230px; margin-bottom: 6px; }
+.t-walk { height: calc(var(--u) * 32); }
 .t-photo .t-walk { position: static; width: auto; height: 70%; filter: none; }

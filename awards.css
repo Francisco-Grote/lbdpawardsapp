@@ -4,7 +4,7 @@
 .aw-main { min-height: 0; padding: calc(var(--u) * 3) calc(var(--u) * 5) calc(var(--u) * 1); display: grid; }
 .aw h1, .aw h2 { line-height: .92; }
 .aw-cover { display: grid; justify-items: center; align-content: center; text-align: center; }
-.aw-cover .walker { height: calc(var(--u) * 23); margin-bottom: calc(var(--u) * 1); }
+.aw-cover .walker { height: calc(var(--u) * 27); margin-bottom: calc(var(--u) * 1); }
 .aw-cover h1 { font-size: calc(var(--u) * 13); }
 .aw-cover p { margin: 0; font-family: var(--display); font-size: calc(var(--u) * 6); color: var(--text2); }
 .aw-cover .aw-warn { font-family: Inter, sans-serif; font-size: calc(var(--u) * 1.6); font-weight: 700; color: var(--bad); margin-top: 1em; }
