@@ -370,7 +370,7 @@ from (values
   (2021,'Petardo de Oro','Fede'), (2021,'Petardo de Oro','Cobayo'),
   (2021,'Copa Andy Perez','Bauti Serrano'), (2021,'Copa Andy Perez','Cobayo'),
 
-  (2022,'Rata','Cobayo'), (2022,'Papelonero','Aleman'), (2022,'Leches','Colo'),
+  (2022,'Rata','Cobayo'), (2022,'Pollera','Marcos'), (2022,'Papelonero','Aleman'), (2022,'Leches','Colo'),
   (2022,'Warro','Nacho'), (2022,'Fantasma','Alejo'), (2022,'EVDA','Bauti Serrano'),
   (2022,'Decepción','Bauti Reyes'), (2022,'Revelación','Aleman'),
   (2022,'Petardo de Oro','Fede'),
