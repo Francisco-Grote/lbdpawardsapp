@@ -435,3 +435,19 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .brand { overflow: visible; }
 .brand .walker { height: 78px; margin: -14px -4px -13px -8px; max-width: none; }
 @media (max-width: 350px) { .brand-t { font-size: 21px; letter-spacing: .5px; } }
+
+/* ---------- Fútbol tenis: parejas con las dos fotos juntas ---------- */
+.duo { display: inline-flex; flex: none; isolation: isolate; }
+.duo .av { width: var(--s); height: var(--s); background-color: var(--card2); box-shadow: 0 0 0 3px var(--card2); }
+.duo .av + .av { margin-left: calc(var(--s) * -.12); }
+.duo .av:first-child { z-index: 1; }
+.lv-team .duo .av { width: var(--s); height: var(--s); box-shadow: 0 0 0 2px var(--g1); }
+.mr-team .duo .av, .gt .duo .av { width: var(--s); height: var(--s); }
+.seg.days button { padding-left: 4px; padding-right: 4px; line-height: 1.15; }
+.seg.days small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; opacity: .75; }
+.ft-pair { display: flex; align-items: center; gap: 12px; }
+.ft-gt > span:first-child { gap: 10px; min-width: 0; }
+.ft-nm { display: grid; justify-items: start; gap: 2px; min-width: 0; line-height: 1.2; }
+.ft-link { padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 600; }
+.ft-choose { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ft-choose button { display: grid; justify-items: center; gap: 6px; padding: 10px 2px; border: 1px solid var(--line); border-radius: 16px; background: var(--card2); color: var(--text); font-size: 13px; font-weight: 700; }

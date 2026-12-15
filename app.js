@@ -1,7 +1,8 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612152100";
-import { createQuiz } from "./quiz.js?v=202612152100";
+import { createAwards } from "./awards.js?v=202612152200";
+import { createFutTenis } from "./futtenis.js?v=202612152200";
+import { createQuiz } from "./quiz.js?v=202612152200";
 
 const $app = document.getElementById("app");
 
@@ -231,7 +232,7 @@ async function loadPublic() {
   ]);
   for (const r of [m, c, e, ec, w, pr]) if (r.error) throw r.error;
   S.members = m.data; S.categories = c.data; S.editions = e.data; S.edCats = ec.data; S.winners = w.data; S.presenters = pr.data;
-  await loadBeerPong();
+  await Promise.all([loadBeerPong(), ft.load()]);
 }
 
 async function loadBeerPong() {
@@ -276,7 +277,7 @@ let rtTimer, rtChannel;
 function subscribeRealtime() {
   if (rtChannel) sb.removeChannel(rtChannel);
   const ch = (rtChannel = sb.channel("lbdp-public"));
-  for (const table of ["editions", "edition_categories", "winners", "members", "categories", "presenters", "bp_matches", "bp_shots", "bp_scorers", "bp_config"]) {
+  for (const table of ["editions", "edition_categories", "winners", "members", "categories", "presenters", "bp_matches", "bp_shots", "bp_scorers", "bp_config", "ft_matches", "ft_config"]) {
     ch.on("postgres_changes", { event: "*", schema: "public", table }, () => {
       clearTimeout(rtTimer);
       rtTimer = setTimeout(async () => {
@@ -329,7 +330,7 @@ async function start() {
   S.histCat = S.histCat ?? S.categories.slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.id;
   S.resYear = S.resYear ?? [...S.presenterYears].sort((a, b) => b - a)[0] ?? null;
   S.adminYear = S.adminYear ?? ys[0];
-  if (!S.tabPicked && daysToEvent() === 0) { S.tab = "hoy"; const n = new Date(); S.hoySec = n >= dayTime("17:00") && n < dayTime("19:15") ? "beerpong" : "agenda"; }
+  if (!S.tabPicked && daysToEvent() === 0) { S.tab = "hoy"; const n = new Date(); S.hoySec = n >= dayTime("15:15") && n < dayTime("17:00") ? "futtenis" : n >= dayTime("17:00") && n < dayTime("19:15") ? "beerpong" : "agenda"; }
   subscribeRealtime();
   await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes(), quiz.start()]);
   if (PARAMS.has("quiz") && !S.tabPicked && quiz.visible()) { S.tab = "hoy"; S.hoySec = "quiz"; }
@@ -343,6 +344,7 @@ const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar
 // ?pantalla=premios = entrega de premios para proyectar (solo presentadores)
 const IS_AWARDS = PARAMS.get("pantalla") === "premios";
 const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) : null;
+const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: bpCanScore, editTeams: bpEditTeams, year: 2026 }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
@@ -837,7 +839,7 @@ const DAY = {
   date: "2026-12-19", venue: "Italia",
   items: [
     { from: "14:00", to: "15:00", title: "Llegada a la sede", note: "Llegada tarde = shot" },
-    { from: "15:30", to: "17:00", title: "Torneo de fútbol tenis" },
+    { from: "15:30", to: "17:00", title: "Torneo de fútbol tenis", ft: true },
     { from: "17:00", to: "19:00", title: "Torneo de beer pong", bp: true },
     { from: "19:00", to: "20:00", title: "Cena" },
     { from: "21:00", to: "22:30", title: "Entrega de premios", note: "LBDP Awards 2026" },
@@ -853,15 +855,17 @@ const bpOpen = () => !!edition(S.bpYear)?.bp_open;
 const bpVisible = () => bpOpen() || !!S.me?.is_admin;
 
 function viewHoy() {
-  if ((S.hoySec === "quiz" && !quiz.visible()) || (S.hoySec === "beerpong" && !bpVisible())) S.hoySec = "agenda";
+  if ((S.hoySec === "quiz" && !quiz.visible()) || (S.hoySec === "beerpong" && !bpVisible()) || (S.hoySec === "futtenis" && !ft.visible())) S.hoySec = "agenda";
+  // [sección, nombre, oculta para el resto]
   const secs = [["agenda", "Agenda"]];
-  if (bpVisible()) secs.push(["beerpong", bpOpen() ? "Beer pong" : "Beer pong (oculto)"]);
-  if (quiz.visible()) secs.push(["quiz", quiz.unlocked() ? "Quiz" : "Quiz (oculto)"]);
+  if (ft.visible()) secs.push(["futtenis", "Fútbol tenis", !ft.open()]);
+  if (bpVisible()) secs.push(["beerpong", "Beer pong", !bpOpen()]);
+  if (quiz.visible()) secs.push(["quiz", "Quiz", !quiz.unlocked()]);
   return [
     pageHead("LBDP Day", "Sábado 19/12 · Sede: " + DAY.venue),
-    secs.length < 2 ? null : h("div", { class: "seg" }, secs.map(([k, l]) =>
-      h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l))),
-    S.hoySec === "agenda" ? viewAgenda() : S.hoySec === "quiz" ? quiz.view() : [
+    secs.length < 2 ? null : h("div", { class: "seg days" }, secs.map(([k, l, hid]) =>
+      h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l, hid ? h("small", null, "oculto") : null))),
+    S.hoySec === "agenda" ? viewAgenda() : S.hoySec === "quiz" ? quiz.view() : S.hoySec === "futtenis" ? ft.view() : [
       bpOpen() ? null : h("div", { class: "banner pub" }, "Solo lo ves vos. Habilitalo para todos en Admin → Ediciones."),
       viewBeerPong()],
   ];
@@ -880,7 +884,7 @@ function viewAgenda() {
   else if (d === 0 && nextIdx >= 0) banner = h("div", { class: "banner pub" }, "Lo próximo: " + items[nextIdx].title + " a las " + items[nextIdx].from);
   else if (d <= 0) banner = h("div", { class: "banner closed" }, "Terminó el LBDP Day. ¡Hasta el año que viene!");
 
-  const live = bpOpen() ? bpLiveMatch(S.bpYear) : null;
+  const live = bpOpen() ? bpLiveMatch(S.bpYear) : null, ftLive = ft.liveTitle();
   return [
     banner,
     h("div", { class: "timeline" }, items.map((it, i) => {
@@ -893,6 +897,8 @@ function viewAgenda() {
             state === "next" ? h("span", { class: "pill" }, "DESPUÉS") : null),
           it.note ? h("div", { class: "muted small" }, it.note) : null,
           it.bp && live ? h("div", { class: "small", style: "margin-top:4px" }, "Se juega: " + bpMatchTitle(live.m, live.r)) : null,
+          it.ft && ftLive ? h("div", { class: "small", style: "margin-top:4px" }, (state === "now" ? "Se juega: " : "Próximo: ") + ftLive) : null,
+          it.ft && ft.visible() ? h("button", { class: "btn ghost small", style: "margin-top:8px", onclick: () => { S.hoySec = "futtenis"; render(); } }, "Ver torneo →") : null,
           it.bp && bpVisible() ? h("button", { class: "btn ghost small", style: "margin-top:8px", onclick: () => { S.hoySec = "beerpong"; render(); } }, "Ver torneo →") : null));
     })),
   ];
@@ -1154,7 +1160,7 @@ function bpLlaves(y, B, can) {
   ];
 }
 
-function bpEditTeams(m, r) {
+function bpEditTeams(m, r, save = bpUpdateMatch) {
   let a = [...m.team_a], b = [...m.team_b];
   const pool = S.members.filter((x) => x.active).sort(byName);
   const close = () => bg.remove();
@@ -1175,7 +1181,7 @@ function bpEditTeams(m, r) {
         h("button", { class: "btn", onclick: async () => {
           if (a.some((id) => b.includes(id))) return toast("Alguien está en los dos equipos", true);
           close();
-          await bpUpdateMatch(m, { team_a: a, team_b: b });
+          await save(m, { team_a: a, team_b: b });
           toast("Equipos guardados");
         } }, "Guardar"))));
   document.body.append(bg);
@@ -1483,6 +1489,9 @@ function adminEdiciones() {
               run(sb.from("editions").update({ voting_open: v }).eq("year", y), v ? "Votación abierta" : "Votación cerrada");
             })),
           h("label", { class: "fld" }, "Cierre automático (opcional)", closes),
+          y === 2026 ? h("div", { class: "row" },
+            h("div", null, "Torneo de fútbol tenis", h("div", { class: "muted small" }, e.ft_open ? "Lo ven todos en LBDP Day." : "Oculto: solo lo ves vos.")),
+            toggle(e.ft_open, (v) => run(sb.from("editions").update({ ft_open: v }).eq("year", y), v ? "Fútbol tenis habilitado" : "Fútbol tenis oculto"))) : null,
           bpMatchesOf(y).length ? h("div", { class: "row" },
             h("div", null, "Torneo de beer pong", h("div", { class: "muted small" }, e.bp_open ? "Lo ven todos en LBDP Day." : "Oculto: solo lo ves vos.")),
             toggle(e.bp_open, (v) => run(sb.from("editions").update({ bp_open: v }).eq("year", y), v ? "Beer pong habilitado" : "Beer pong oculto"))) : null));
