@@ -131,3 +131,8 @@ insert into public.bp_config (year, comodin_id)
 select 2026, id from public.members where name = 'Alejo'
 on conflict (year) do nothing;
 update public.bp_matches set label_b = 'Comodín + compañero' where year = 2026 and stage = 'Repechaje';
+
+-- ---------------------------------------------------------------------
+-- Torneo oculto hasta que el admin lo habilita (Admin → Ediciones)
+-- ---------------------------------------------------------------------
+alter table public.editions add column if not exists bp_open boolean not null default false;

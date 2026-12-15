@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612151900";
-import { createQuiz } from "./quiz.js?v=202612151900";
+import { createAwards } from "./awards.js?v=202612152000";
+import { createQuiz } from "./quiz.js?v=202612152000";
 
 const $app = document.getElementById("app");
 
@@ -845,15 +845,22 @@ const dayTime = (hhmm) => new Date(`${DAY.date}T${hhmm}:00-03:00`);
 const todayAR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
 const daysToEvent = () => Math.round((new Date(DAY.date) - new Date(todayAR())) / 86400000);
 
+// El torneo lo habilita el admin (Admin → Ediciones). Mientras tanto solo lo ve él.
+const bpOpen = () => !!edition(S.bpYear)?.bp_open;
+const bpVisible = () => bpOpen() || !!S.me?.is_admin;
+
 function viewHoy() {
-  if (S.hoySec === "quiz" && !quiz.visible()) S.hoySec = "agenda";
-  const secs = [["agenda", "Agenda"], ["beerpong", "Beer pong"]];
+  if ((S.hoySec === "quiz" && !quiz.visible()) || (S.hoySec === "beerpong" && !bpVisible())) S.hoySec = "agenda";
+  const secs = [["agenda", "Agenda"]];
+  if (bpVisible()) secs.push(["beerpong", bpOpen() ? "Beer pong" : "Beer pong (oculto)"]);
   if (quiz.visible()) secs.push(["quiz", quiz.unlocked() ? "Quiz" : "Quiz (oculto)"]);
   return [
     pageHead("LBDP Day", "Sábado 19/12 · Sede: " + DAY.venue),
-    h("div", { class: "seg" }, secs.map(([k, l]) =>
+    secs.length < 2 ? null : h("div", { class: "seg" }, secs.map(([k, l]) =>
       h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l))),
-    S.hoySec === "agenda" ? viewAgenda() : S.hoySec === "quiz" ? quiz.view() : viewBeerPong(),
+    S.hoySec === "agenda" ? viewAgenda() : S.hoySec === "quiz" ? quiz.view() : [
+      bpOpen() ? null : h("div", { class: "banner pub" }, "Solo lo ves vos. Habilitalo para todos en Admin → Ediciones."),
+      viewBeerPong()],
   ];
 }
 
@@ -870,7 +877,7 @@ function viewAgenda() {
   else if (d === 0 && nextIdx >= 0) banner = h("div", { class: "banner pub" }, "Lo próximo: " + items[nextIdx].title + " a las " + items[nextIdx].from);
   else if (d <= 0) banner = h("div", { class: "banner closed" }, "Terminó el LBDP Day. ¡Hasta el año que viene!");
 
-  const live = bpLiveMatch(S.bpYear);
+  const live = bpOpen() ? bpLiveMatch(S.bpYear) : null;
   return [
     banner,
     h("div", { class: "timeline" }, items.map((it, i) => {
@@ -883,7 +890,7 @@ function viewAgenda() {
             state === "next" ? h("span", { class: "pill" }, "DESPUÉS") : null),
           it.note ? h("div", { class: "muted small" }, it.note) : null,
           it.bp && live ? h("div", { class: "small", style: "margin-top:4px" }, "Se juega: " + bpMatchTitle(live.m, live.r)) : null,
-          it.bp ? h("button", { class: "btn ghost small", style: "margin-top:8px", onclick: () => { S.hoySec = "beerpong"; render(); } }, "Ver torneo →") : null));
+          it.bp && bpVisible() ? h("button", { class: "btn ghost small", style: "margin-top:8px", onclick: () => { S.hoySec = "beerpong"; render(); } }, "Ver torneo →") : null));
     })),
   ];
 }
@@ -1472,7 +1479,10 @@ function adminEdiciones() {
               if (v && e.results_published) return toast("Primero ocultá los ganadores en Resultados", true), render();
               run(sb.from("editions").update({ voting_open: v }).eq("year", y), v ? "Votación abierta" : "Votación cerrada");
             })),
-          h("label", { class: "fld" }, "Cierre automático (opcional)", closes)));
+          h("label", { class: "fld" }, "Cierre automático (opcional)", closes),
+          bpMatchesOf(y).length ? h("div", { class: "row" },
+            h("div", null, "Torneo de beer pong", h("div", { class: "muted small" }, e.bp_open ? "Lo ven todos en LBDP Day." : "Oculto: solo lo ves vos.")),
+            toggle(e.bp_open, (v) => run(sb.from("editions").update({ bp_open: v }).eq("year", y), v ? "Beer pong habilitado" : "Beer pong oculto"))) : null));
     }),
   ];
 }
