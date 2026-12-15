@@ -111,3 +111,20 @@ h1.xl { font-size: calc(var(--u) * 4); } h1.lg { font-size: calc(var(--u) * 3.2)
 
 /* Mientras se responde en el celular: nada más que la pregunta en pantalla */
 main:has(.qz-play) :is(.page-head, .seg), body:has(.qz-play) nav.tabs { display: none; }
+
+/* ---------- Preguntas con foto ---------- */
+.qz-look { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--accent); font-size: 14px; font-weight: 600; }
+.qz-prev { display: grid; place-items: center; overflow: hidden; border-radius: 16px; background: var(--card2); min-height: 120px; }
+.qz-prev img { display: block; max-width: 100%; max-height: 220px; }
+.modal [hidden] { display: none !important; }
+.modal input[type="range"] { width: 100%; height: 32px; accent-color: var(--g2); }
+.t-img { gap: calc(var(--u) * 1.4); }
+.t-img .t-head { flex: none; }
+.t-img h1.xl { font-size: calc(var(--u) * 3.2); } .t-img h1.lg { font-size: calc(var(--u) * 2.5); } .t-img h1.md { font-size: calc(var(--u) * 2); }
+.t-img .t-side b { font-size: calc(var(--u) * 5); }
+.t-media { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr; gap: calc(var(--u) * 2); }
+.t-photo { position: relative; min-height: 0; overflow: hidden; border-radius: calc(var(--u) * 1.6); background: var(--card2); display: grid; place-items: center; }
+.t-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: filter .12s linear; }
+.t-media .t-opts { grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: calc(var(--u) * 1); min-height: 0; }
+.t-media .t-opt { min-height: 0; padding-block: calc(var(--u) * .5); font-size: calc(var(--u) * 2.1); }
+.t-media .t-opt :is(.l, .n) { font-size: calc(var(--u) * 4); }

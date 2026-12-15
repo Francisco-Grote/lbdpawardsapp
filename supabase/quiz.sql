@@ -27,6 +27,14 @@ create table if not exists public.quiz_questions (
   check (correct < cardinality(options))
 );
 
+-- Foto opcional (data URL, ya achicada por la app). Solo la lee el admin: se ve en la pantalla proyectada.
+-- blur: 0 = nítida, 100 = muy borrosa. fade: se va aclarando mientras corre el tiempo.
+alter table public.quiz_questions
+  add column if not exists image text check (image is null or (image like 'data:image/%' and length(image) < 2000000)),
+  add column if not exists blur int not null default 0 check (blur between 0 and 100),
+  add column if not exists fade boolean not null default true,
+  add column if not exists has_image boolean generated always as (image is not null) stored;
+
 do $$ begin
   alter table public.quiz_game add constraint quiz_game_q_id_fkey foreign key (q_id) references public.quiz_questions(id);
 exception when duplicate_object then null; end $$;
@@ -134,6 +142,7 @@ begin
       (select count(*) from quiz_questions x where x.year = p_year and (x.sort_order, x.id) <= (q.sort_order, q.id)) end,
     'q', case when q.id is null then null else jsonb_build_object(
       'id', q.id, 'text', q.question, 'options', to_jsonb(q.options), 'seconds', q.seconds, 'points', q.points,
+      'image', q.has_image, 'blur', q.blur, 'fade', q.fade,
       'starts', extract(epoch from g.starts_at) * 1000, 'ends', extract(epoch from g.ends_at) * 1000) end,
     'answered', (select count(*) from quiz_answers where question_id = g.q_id),
     'joined', exists (select 1 from quiz_players where year = p_year and member_id = me),

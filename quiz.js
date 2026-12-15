@@ -15,6 +15,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
   let pending = null;      // respuesta recién tocada { q, choice }
   let busy = false, wake = null, channel = null, partyFor = null, lostNet = false;
   let questions = [];
+  let photo = { id: null, src: null }; // foto de la pregunta en juego (solo pantalla grande)
 
   const srvNow = () => Date.now() + offset;
   const isAdmin = () => !!S.me?.is_admin;
@@ -101,11 +102,40 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
   }
   const openScreen = () => window.open(location.pathname + "?pantalla=quiz", "_blank");
 
+  // ---------- Fotos ----------
+  async function loadPhoto() {
+    const id = rootKind === "screen" && Q?.q?.image ? Q.q.id : null;
+    if (photo.id === id) return;
+    const mine = photo = { id, src: null };
+    if (id == null) return;
+    const { data, error } = await sb.from("quiz_questions").select("image").eq("id", id).maybeSingle();
+    if (photo !== mine) return;
+    if (error || !data?.image) { console.error(error || "Pregunta sin foto"); setTimeout(() => { if (photo === mine) photo = { id: null, src: null }; }, 1500); return; }
+    mine.src = data.image;
+  }
+  // El blur es proporcional al ancho de la foto: se ve igual en el editor y en el proyector
+  function setBlur(img, level) {
+    const w = Math.min(img.clientWidth, img.clientHeight * (img.naturalWidth / img.naturalHeight || 1)); // ancho visible con object-fit
+    img.style.filter = level > 0 ? `blur(${(level / 100 * 0.11 * w).toFixed(1)}px)` : "none";
+  }
+  const blurNow = () => Q.phase !== "question" ? 0 : Q.q.fade ? Q.q.blur * Math.min(1, left() / (Q.q.seconds * 1000)) : Q.q.blur;
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.82);
+  }
+
   // ---------- Pintado: solo se rehace cuando cambia algo que se ve ----------
   const viewKey = () => JSON.stringify([rootKind, Q && [Q.unlocked, Q.phase, Q.q?.id, Q.joined, Q.mine, Q.correct, Q.total,
-    Q.phase === "question" ? [pre(), left() <= 0] : Q.board], pending]);
+    Q.phase === "question" ? [pre(), left() <= 0] : Q.board], pending, !!photo.src]);
   function paint() {
     if (!root?.isConnected) return;
+    loadPhoto().catch((e) => { console.error(e); photo = { id: null, src: null }; });
     const k = viewKey();
     if (k !== lastKey) {
       lastKey = k;
@@ -121,6 +151,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       root.querySelectorAll("[data-answered]").forEach((e) => { e.textContent = `${Q.answered} / ${Q.board.length}`; });
       root.classList.toggle("qz-hurry", !pre() && ms < 5000);
     } else root.classList.remove("qz-hurry");
+    root.querySelectorAll(".t-photo img").forEach((e) => setBlur(e, blurNow()));
     root.classList.toggle("qz-offline", lostNet);
   }
   function mount(kind) {
@@ -168,6 +199,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       questionTop(),
       h("div", { class: "qz-bar" }, h("i", { "data-bar": "" })),
       h("div", { class: "qz-q" }, Q.q.text),
+      Q.q.image ? h("p", { class: "qz-look" }, icon("image", 18), "La foto está en la pantalla grande") : null,
       !Q.joined && !isAdmin() ? h("p", { class: "muted small" }, "Al responder ya quedás sumado al juego.") : null,
       h("div", { class: "qz-opts" }, Q.q.options.map((o, i) =>
         h("button", { class: `qz-opt c${i}` + (mine === i ? " on" : mine != null || over ? " off" : ""), disabled: mine != null || over || (isAdmin() && !Q.joined), onclick: () => answer(i) },
@@ -237,16 +269,18 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
     const text = h("h1", { class: tSize(Q.q.text, "xl", "lg", "md") }, Q.q.text);
     if (pre()) return tvFrame("t-pre", meta, text, h("div", { class: "t-count", "data-secs": "" }));
     const shown = Q.phase === "reveal";
-    return tvFrame("t-q", meta,
+    const opts = h("div", { class: "t-opts" }, Q.q.options.map((o, i) =>
+      h("div", { class: `t-opt c${i}` + (shown ? (i === Q.correct ? " right" : " wrong") : "") },
+        h("span", { class: "l" }, LETTERS[i]), h("span", { class: "o" }, o),
+        shown ? h("span", { class: "n" }, i === Q.correct ? icon("check", 44) : null, Q.dist[i]) : null)));
+    return tvFrame("t-q" + (Q.q.image ? " t-img" : ""), meta,
       h("div", { class: "t-head" },
         h("div", { class: "t-side" }, shown ? null : [h("b", { "data-secs": "" }), h("span", null, "segundos")]),
         text,
         h("div", { class: "t-side" }, shown ? null : [h("b", { "data-answered": "" }), h("span", null, "respondieron")])),
       shown ? null : h("div", { class: "qz-bar" }, h("i", { "data-bar": "" })),
-      h("div", { class: "t-opts" }, Q.q.options.map((o, i) =>
-        h("div", { class: `t-opt c${i}` + (shown ? (i === Q.correct ? " right" : " wrong") : "") },
-          h("span", { class: "l" }, LETTERS[i]), h("span", { class: "o" }, o),
-          shown ? h("span", { class: "n" }, i === Q.correct ? icon("check", 44) : null, Q.dist[i]) : null))));
+      Q.q.image ? h("div", { class: "t-media" },
+        h("div", { class: "t-photo" }, photo.src ? h("img", { src: photo.src, alt: "", style: "filter:blur(90px)", onload: (e) => setBlur(e.target, blurNow()) }) : h("span", { class: "muted" }, "Cargando la foto…")), opts) : opts);
   }
   function tBoard() {
     const top = Q.board.slice(0, 8), max = Math.max(1, top[0]?.pts ?? 1);
@@ -269,7 +303,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
 
   // ---------- Admin ----------
   async function loadAdmin() {
-    const { data, error } = await sb.from("quiz_questions").select("*").eq("year", year).order("sort_order").order("id");
+    const { data, error } = await sb.from("quiz_questions").select("id, year, sort_order, question, options, correct, seconds, points, blur, fade, has_image").eq("year", year).order("sort_order").order("id");
     if (error) return fail(error, "No pude cargar las preguntas");
     questions = data;
   }
@@ -296,26 +330,57 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
     const radios = LETTERS.map((l, i) => h("input", { type: "radio", name: "qz-ok", checked: (q?.correct ?? 0) === i, "aria-label": `${l} es la correcta` }));
     const secs = h("select", { class: "input", value: q?.seconds ?? 20 }, [...new Set([10, 15, 20, 30, 45, 60, q?.seconds ?? 20])].sort((a, b) => a - b).map((s) => h("option", { value: s }, s + " segundos")));
     const points = h("select", { class: "input", value: q?.points ?? 1000 }, [...new Set([1000, 2000, q?.points ?? 1000])].map((p) => h("option", { value: p }, p === 1000 ? "Normal (1.000)" : p === 2000 ? "Doble (2.000)" : pts(p))));
+    // Foto: undefined = todavía cargando la que ya tenía (no se toca al guardar)
+    let image = q?.has_image ? undefined : null, shrinking = false;
+    const prev = h("img", { alt: "Vista previa", onload: () => preview() });
+    const level = h("input", { type: "range", min: 10, max: 100, step: 5, value: q?.blur || 60, "aria-label": "Cuánto blur", oninput: () => preview() });
+    const mode = h("select", { class: "input", value: q?.has_image ? (!q.blur ? "none" : q.fade ? "fade" : "fixed") : "fade", "aria-label": "Efecto", onchange: () => preview() },
+      h("option", { value: "fade" }, "Borrosa y se va aclarando"), h("option", { value: "fixed" }, "Borrosa todo el tiempo"), h("option", { value: "none" }, "Nítida"));
+    const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => {
+      const f = e.target.files[0]; e.target.value = "";
+      if (!f) return;
+      shrinking = true;
+      try { image = await shrink(f); prev.src = image; } catch (err) { console.error(err); toast("No pude leer esa imagen. Probá con una JPG o PNG", true); }
+      shrinking = false; preview();
+    } });
+    const pickBtn = h("button", { class: "btn ghost block", type: "button", onclick: () => file.click() });
+    const levelRow = h("label", { class: "fld" }, "Cuánto blur", level);
+    const photoBox = h("div", { class: "stack" }, h("div", { class: "qz-prev" }, prev), mode, levelRow,
+      h("button", { class: "btn danger small", type: "button", onclick: () => { image = null; prev.removeAttribute("src"); preview(); } }, "Sacar la foto"));
+    const blurOf = () => mode.value === "none" ? 0 : +level.value;
+    function preview() {
+      photoBox.hidden = image === null;
+      levelRow.hidden = mode.value === "none";
+      pickBtn.replaceChildren(icon("image", 18), image === null ? "Agregar foto" : "Cambiar foto");
+      setBlur(prev, blurOf());
+    }
+    if (q?.has_image) sb.from("quiz_questions").select("image").eq("id", q.id).maybeSingle().then(({ data, error }) => {
+      if (error) return toast("No pude cargar la foto", true);
+      if (image === undefined) { image = data?.image ?? null; if (image) prev.src = image; preview(); }
+    });
     const close = () => bg.remove();
     const ok = async (e) => {
       const filled = opts.map((o, i) => ({ t: o.value.trim(), ok: radios[i].checked })).filter((o) => o.t);
       const correct = filled.findIndex((o) => o.ok);
+      if (shrinking) return toast("Esperá, se está cargando la foto", true);
       if (!text.value.trim()) return toast("Falta la pregunta", true);
       if (filled.length < 2) return toast("Poné al menos 2 opciones", true);
       if (correct < 0) return toast("Marcá cuál es la correcta", true);
-      const row = { year, question: text.value.trim(), options: filled.map((o) => o.t), correct, seconds: +secs.value, points: +points.value };
+      const row = { year, question: text.value.trim(), options: filled.map((o) => o.t), correct, seconds: +secs.value, points: +points.value, blur: image === null ? 0 : blurOf(), fade: mode.value === "fade" };
+      if (image !== undefined) row.image = image;
       const btn = e.currentTarget; btn.disabled = true;
       const done = await save(q ? sb.from("quiz_questions").update(row).eq("id", q.id)
         : sb.from("quiz_questions").insert({ ...row, sort_order: Math.max(0, ...questions.map((x) => x.sort_order)) + 10 }), "Pregunta guardada");
       if (done) close(); else btn.disabled = false;
     };
     const bg = h("div", { class: "modal-bg" }, h("div", { class: "modal stack" },
-      h("h4", null, q ? "Editar pregunta" : "Pregunta nueva"), text,
+      h("h4", null, q ? "Editar pregunta" : "Pregunta nueva"), text, file, pickBtn, photoBox,
       h("div", { class: "muted small" }, "Marcá el círculo de la correcta."),
       opts.map((o, i) => h("div", { class: "qz-edit" }, radios[i], o)),
       h("div", { class: "qz-two" }, h("label", { class: "fld" }, "Tiempo", secs), h("label", { class: "fld" }, "Puntaje", points)),
       h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: close }, "Cancelar"), h("button", { class: "btn", onclick: ok }, "Guardar"))));
     document.body.append(bg);
+    preview();
   }
   function admin() {
     const small = (ic, label, fn, off) => h("button", { class: "icon-btn", "aria-label": label, title: label, onclick: fn, disabled: off }, icon(ic, 17));
@@ -333,7 +398,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
         h("div", { class: "qz-aq" }, h("b", null, `${i + 1}. ${q.question}`),
           h("div", { class: "small" }, q.options.map((o, n) => h("div", { class: n === q.correct ? "qz-correct" : "muted" }, `${LETTERS[n]}. ${o}${n === q.correct ? " ✓" : ""}`)))),
         h("div", { class: "row", style: "margin-top:10px" },
-          h("span", { class: "muted small" }, `${q.seconds} s · ${pts(q.points)} puntos`),
+          h("span", { class: "muted small" }, `${q.has_image ? "Con foto · " : ""}${q.seconds} s · ${pts(q.points)} puntos`),
           h("div", { class: "qz-acts" },
             small("up", "Subir", () => move(i, -1), i === 0), small("down", "Bajar", () => move(i, 1), i === questions.length - 1),
             small("pencil", "Editar", () => editor(q)),
