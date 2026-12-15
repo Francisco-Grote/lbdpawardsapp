@@ -9,8 +9,11 @@ App web para celular para votar los premios LBDP todos los años.
 - **Resultados**: solo para los presentadores del año. Se ve todo en vivo o un premio por vez con un botón "Revelar".
 - **Admin**: ediciones, votación, usuarios, premios, integrantes, presentadores y ganadores.
 
+- **Mi perfil** (tocando tu foto arriba a la derecha): foto estilo WhatsApp, nombre, info, modo oscuro/claro/automático y contraseña.
+
 Stack: HTML/JS sin build + [Supabase](https://supabase.com) (Postgres, Auth y Realtime), publicado en GitHub Pages.
 
 - `supabase/schema.sql`: tablas, seguridad (RLS) e histórico 2021–2025.
 - `supabase/beerpong.sql`: tablas del torneo de beer pong (partidos, vasos, anotadores) y fixture 2026.
+- `supabase/perfil.sql`: foto e info de perfil (bucket público `avatars`, cada uno escribe solo en su carpeta).
 - `config.js`: URL y anon key de Supabase (la anon key es pública por diseño).

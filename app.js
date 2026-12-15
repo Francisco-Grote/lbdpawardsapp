@@ -106,6 +106,84 @@ function votingOpen(y) {
 const fmtDate = (iso) => new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // ---------------------------------------------------------------------------
+// UI: íconos, petardo, avatares y tema (oscuro / claro / automático)
+// ---------------------------------------------------------------------------
+// Íconos estilo Lucide. Marcado fijo escrito acá (nunca datos de usuarios).
+const ICONS = {
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  vote: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/><path d="M12 15v7"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',
+  settings: '<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.8l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.8v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  chev: '<path d="m9 18 6-6-6-6"/>', back: '<path d="m15 18-6-6 6-6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>', shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  crown: '<path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M5 20h14"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>',
+};
+const SVGNS = "http://www.w3.org/2000/svg";
+function icon(name, size = 20) {
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", size); svg.setAttribute("height", size);
+  svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = ICONS[name] || "";
+  return svg;
+}
+let petN = 0;
+function petardo(cls = "petardo") {
+  const n = ++petN;
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("class", cls);
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Petardo");
+  svg.innerHTML = `<defs><linearGradient id="pg${n}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1D4ED8"/><stop offset=".55" stop-color="#3B9BFF"/><stop offset="1" stop-color="#1E40AF"/></linearGradient><radialGradient id="sp${n}"><stop offset="0" stop-color="#FFF6D6"/><stop offset=".4" stop-color="#FFB020"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient></defs><g transform="rotate(-18 50 60)"><rect x="36" y="42" width="28" height="50" rx="7" fill="url(#pg${n})"/><rect x="36" y="55" width="28" height="7" fill="#fff" opacity=".92"/><rect x="36" y="75" width="28" height="7" fill="#fff" opacity=".92"/><ellipse cx="50" cy="42" rx="14" ry="4" fill="#7DD3FC"/><path d="M50 42 C50 30 58 28 60 18" fill="none" stroke="#B5C3DB" stroke-width="3" stroke-linecap="round"/></g><g class="spark"><circle cx="70" cy="14" r="13" fill="url(#sp${n})"/><path d="M70 2v6M70 20v6M58 14h6M76 14h6M62 6l4 4M78 22l-4-4M78 6l-4 4M62 22l4-4" stroke="#FFD166" stroke-width="2.2" stroke-linecap="round"/></g>`;
+  return svg;
+}
+const initials = (name) => { const w = (name || "?").trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+function avatar(id, size = 36, extra = "") {
+  const m = member(id);
+  const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.34)}px`;
+  if (m?.avatar_url) return h("span", { class: "av " + extra, style }, h("img", { src: m.avatar_url, alt: "", loading: "lazy" }));
+  return h("span", { class: "av " + extra, style, "aria-hidden": "true" }, initials(m?.name));
+}
+
+const THEME_KEY = "lbdp-theme";
+const themeMQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+function themePref() { try { return localStorage.getItem(THEME_KEY) || "dark"; } catch { return "dark"; } }
+function resolvedTheme() { const p = themePref(); return p === "auto" ? (themeMQ?.matches ? "light" : "dark") : p; }
+function applyTheme() {
+  const t = resolvedTheme();
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#F3F7FC" : "#070B14");
+}
+function setTheme(p) { try { localStorage.setItem(THEME_KEY, p); } catch {} applyTheme(); render(); }
+applyTheme();
+themeMQ?.addEventListener?.("change", () => { if (themePref() === "auto") applyTheme(); });
+
+function confetti() {
+  const wrap = h("div", { class: "conf-wrap", "aria-hidden": "true" });
+  const cols = ["#4FC3F7", "#2563EB", "#7DD3FC", "#818CF8", "#FFB020", "#E0F2FE"];
+  for (let i = 0; i < 70; i++) {
+    wrap.append(h("span", { class: "conf", style: `left:${Math.random() * 100}%;background:${cols[i % cols.length]};animation-delay:${Math.random() * 0.8}s;animation-duration:${2 + Math.random() * 1.6}s;transform:rotate(${Math.random() * 360}deg)` }));
+  }
+  document.body.append(wrap);
+  setTimeout(() => wrap.remove(), 4200);
+}
+
+
+// ---------------------------------------------------------------------------
 // Datos
 // ---------------------------------------------------------------------------
 async function loadPublic() {
@@ -181,7 +259,7 @@ function subscribeRealtime() {
 async function boot() {
   if (!configured) {
     $app.replaceChildren(h("div", { class: "login" },
-      h("div", { class: "logo" }, "LBDP", h("span", null, "AWARDS")),
+      logo(),
       h("p", { class: "hint" }, "Falta configurar config.js con la URL y la anon key de Supabase.")));
     return;
   }
@@ -221,7 +299,7 @@ async function start() {
 }
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
-const logo = () => h("div", { class: "logo" }, "LBDP", h("span", null, "AWARDS"));
+const logo = () => h("div", { class: "logo" }, petardo(), h("span", { class: "lg-t" }, "LBDP"), h("span", { class: "lg-s" }, "AWARDS"));
 
 function renderLogin(mode = "login") {
   const reg = mode === "register";
@@ -304,13 +382,14 @@ async function renderClaim() {
 // Layout
 // ---------------------------------------------------------------------------
 function tabsList() {
-  const t = [["hoy", "🎉", "LBDP Day"], ["votar", "🗳️", "Votar"], ["misvotos", "👤", "Mis votos"], ["historico", "🏆", "Histórico"]];
-  if (S.presenterYears.size) t.push(["resultados", "📊", "Resultados"]);
-  if (S.me?.is_admin) t.push(["admin", "⚙️", "Admin"]);
+  const t = [["hoy", "calendar", "LBDP Day"], ["votar", "vote", "Votar"], ["misvotos", "user", "Mis votos"], ["historico", "trophy", "Histórico"]];
+  if (S.presenterYears.size) t.push(["resultados", "chart", "Resultados"]);
+  if (S.me?.is_admin) t.push(["admin", "settings", "Admin"]);
   return t;
 }
 
 function setTab(tab) {
+  if (tab === "perfil" && S.tab !== "perfil") S.prevTab = S.tab;
   S.tab = tab; S.tabPicked = true;
   if (tab === "resultados") startResultsPolling(); else stopResultsPolling();
   if (tab === "admin") loadAdminExtras().then(render);
@@ -320,58 +399,135 @@ function setTab(tab) {
 
 function render() {
   if (!S.me) return;
-  if (!tabsList().some(([k]) => k === S.tab)) S.tab = "votar";
-  const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin }[S.tab]();
+  if (S.tab !== "perfil" && !tabsList().some(([k]) => k === S.tab)) S.tab = "votar";
+  const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin, perfil: viewPerfil }[S.tab]();
+  const light = resolvedTheme() === "light";
   const header = h("header", { class: "top" },
-    h("div", { class: "brand" }, "LBDP AWARDS", h("small", null, S.me.username + " · " + mName(S.me.member_id))),
-    h("div", { class: "row", style: "gap:8px" },
+    h("div", { class: "brand" }, petardo(), h("div", { style: "min-width:0" }, h("div", { class: "brand-t" }, "LBDP AWARDS"), h("small", null, "@" + S.me.username))),
+    h("div", { class: "hdr-actions" },
+      h("button", { class: "icon-btn", "aria-label": light ? "Pasar a modo oscuro" : "Pasar a modo claro", onclick: () => setTheme(light ? "dark" : "light") }, icon(light ? "moon" : "sun", 19)),
       h("button", {
         class: "icon-btn eye" + (S.hidden ? " off" : ""), title: S.hidden ? "Mostrar mis votos" : "Ocultar mis votos",
         "aria-label": S.hidden ? "Mostrar mis votos" : "Ocultar mis votos", onclick: () => setHidden(!S.hidden),
-      }, eyeIcon(S.hidden)),
-      h("button", { class: "icon-btn", onclick: accountSheet }, "Cuenta")));
+      }, icon(S.hidden ? "eyeoff" : "eye", 19)),
+      h("button", { class: "me-btn", "aria-label": "Mi perfil", onclick: () => setTab("perfil") }, avatar(S.me.member_id, 38, "grad"))));
   const nav = h("nav", { class: "tabs" }, h("div", { class: "inner" },
     tabsList().map(([k, ic, label]) =>
-      h("button", { class: S.tab === k ? "on" : "", onclick: () => setTab(k) }, h("span", { class: "ic" }, ic), label))));
+      h("button", { class: S.tab === k ? "on" : "", onclick: () => setTab(k) }, h("span", { class: "ic" }, icon(ic, 22)), label))));
   const y = window.scrollY;
-  $app.replaceChildren(header, h("main", { class: S.hidden ? "masked" : "" }, view), nav);
+  const anim = S.lastTab !== S.tab; S.lastTab = S.tab;
+  $app.replaceChildren(header, h("main", { class: (S.hidden ? "masked" : "") + (anim ? " anim" : "") }, view), nav);
   window.scrollTo(0, y);
-}
-
-function eyeIcon(closed) {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", "20"); svg.setAttribute("height", "20");
-  svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
-  const paths = ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"];
-  if (closed) paths.push("M3 3l18 18");
-  for (const d of paths) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.append(p); }
-  return svg;
 }
 
 // Texto que se tapa cuando el ojito está cerrado
 const secret = (text) => h("span", { class: "secret" }, text);
 
-function accountSheet() {
-  const p1 = h("input", { class: "input", type: "password", placeholder: "Contraseña nueva (mín. 6)", autocomplete: "new-password" });
+// ---------------------------------------------------------------------------
+// PERFIL: foto estilo WhatsApp, nombre, info, apariencia y cuenta
+// ---------------------------------------------------------------------------
+function viewPerfil() {
+  const me = member(S.me.member_id);
+  const pref = themePref();
+  const row = (ic, label, value, onclick) => h("button", { class: "list-row", onclick },
+    icon(ic), h("span", { class: "lr-t" }, h("small", null, label), h("b", null, value)), h("span", { class: "end" }, icon("pencil", 18)));
+  return [
+    h("div", { class: "row", style: "justify-content:flex-start;gap:12px;margin-bottom:6px" },
+      h("button", { class: "icon-btn", "aria-label": "Volver", onclick: () => setTab(S.prevTab || "votar") }, icon("back")),
+      h("h2", { class: "title", style: "margin:0" }, "Mi perfil")),
+    h("div", { class: "prof-top" },
+      h("div", { class: "prof-ring" }, avatar(S.me.member_id, 136),
+        h("button", { class: "prof-cam", "aria-label": "Cambiar foto de perfil", onclick: photoSheet }, icon("camera"))),
+      h("div", null, h("div", { class: "prof-name" }, me?.name ?? "¿?"),
+        h("div", { class: "prof-sub" }, "@" + S.me.username + (S.presenterYears.size ? " · Presentador" : "") + (S.me.is_admin ? " · Admin" : "")))),
+    h("div", { class: "list" },
+      row("user", "Nombre (como te ven todos)", me?.name ?? "", async () => {
+        const v = await promptModal("Tu nombre", "Así te van a ver todos en la app.", "Nombre", "Guardar", me?.name ?? "");
+        if (v == null || v === me?.name) return;
+        updateProfile({ p_name: v }, "Nombre actualizado");
+      }),
+      row("info", "Info", me?.bio || "Escribí algo", async () => {
+        const v = await promptModal("Tu info", "Una frase corta, como el estado de WhatsApp (máx. 80).", "Ej: Listo para el LBDP Day", "Guardar", me?.bio ?? "");
+        if (v == null) return;
+        updateProfile({ p_bio: v }, "Info actualizada");
+      })),
+    h("h3", null, "Apariencia"),
+    h("div", { class: "seg" }, [["dark", "Oscuro"], ["light", "Claro"], ["auto", "Automático"]].map(([k, l]) =>
+      h("button", { class: pref === k ? "on" : "", onclick: () => setTheme(k) }, l))),
+    h("div", { class: "list" },
+      h("button", { class: "list-row", onclick: passwordSheet }, icon("lock"), h("span", { class: "lr-t" }, h("b", null, "Cambiar contraseña"))),
+      h("button", { class: "list-row danger", onclick: async () => {
+        if (await confirmModal("Cerrar sesión", "Vas a tener que entrar de nuevo con tu usuario y contraseña.", "Cerrar sesión", true)) sb.auth.signOut();
+      } }, icon("logout"), h("span", { class: "lr-t" }, h("b", null, "Cerrar sesión")))),
+  ];
+}
+
+async function updateProfile(args, okMsg) {
+  const { error } = await sb.rpc("update_my_profile", { p_name: null, p_bio: null, p_avatar_url: null, ...args });
+  if (error) return fail(error, error.message || "No se pudo guardar");
+  await loadPublic(); render();
+  if (okMsg) toast(okMsg);
+}
+
+function photoSheet() {
+  const has = !!member(S.me.member_id)?.avatar_url;
   const close = () => bg.remove();
+  const choose = (capture) => {
+    close();
+    const input = h("input", { type: "file", accept: "image/*", style: "display:none" });
+    if (capture) input.setAttribute("capture", "user");
+    input.addEventListener("change", () => { if (input.files?.[0]) uploadAvatar(input.files[0]); input.remove(); });
+    document.body.append(input);
+    input.click();
+  };
   const bg = h("div", { class: "modal-bg", onclick: (e) => e.target === bg && close() },
     h("div", { class: "modal" },
-      h("h4", null, "Hola, " + S.me.username),
-      h("p", null, S.me.member_id ? "Integrante: " + mName(S.me.member_id) : "Sin integrante vinculado"),
-      h("div", { class: "stack" },
-        p1,
-        h("button", {
-          class: "btn ghost block", onclick: async () => {
-            if (p1.value.length < 6) return toast("Mínimo 6 caracteres", true);
-            const { error } = await sb.auth.updateUser({ password: p1.value });
-            if (error) return fail(error, "No pude cambiar la contraseña");
-            toast("Contraseña actualizada"); close();
-          },
-        }, "Cambiar contraseña"),
-        h("button", { class: "btn danger block", onclick: () => { close(); sb.auth.signOut(); } }, "Cerrar sesión"))));
+      h("h4", { style: "margin-bottom:14px" }, "Foto de perfil"),
+      h("button", { class: "sheet-btn", onclick: () => choose(true) }, icon("camera"), "Sacar foto"),
+      h("button", { class: "sheet-btn", onclick: () => choose(false) }, icon("image"), "Elegir de la galería"),
+      has ? h("button", { class: "sheet-btn danger", onclick: async () => { close(); await updateProfile({ p_avatar_url: "" }, "Foto eliminada"); } }, icon("trash"), "Eliminar foto") : null,
+      h("button", { class: "btn ghost block", style: "margin-top:6px", onclick: close }, "Cancelar")));
   document.body.append(bg);
+}
+
+// Recorta al centro, achica a 512 px y sube como JPEG
+async function uploadAvatar(file) {
+  try {
+    toast("Subiendo foto…");
+    const bmp = await createImageBitmap(file);
+    const side = Math.min(bmp.width, bmp.height);
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 512;
+    cv.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 512, 512);
+    const blob = await new Promise((res) => cv.toBlob(res, "image/jpeg", 0.85));
+    const path = `${S.me.member_id}/avatar-${Date.now()}.jpg`;
+    const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+    if (up.error) throw up.error;
+    const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+    const old = member(S.me.member_id)?.avatar_url;
+    await updateProfile({ p_avatar_url: url }, "¡Foto actualizada!");
+    const oldPath = old?.split("/avatars/")[1];
+    if (oldPath && oldPath !== path) sb.storage.from("avatars").remove([oldPath]).catch(() => {});
+  } catch (e) {
+    fail(e, "No se pudo subir la foto. Probá con otra imagen.");
+  }
+}
+
+function passwordSheet() {
+  const p1 = h("input", { class: "input", type: "password", placeholder: "Contraseña nueva (mín. 6)", autocomplete: "new-password", style: "margin-bottom:14px" });
+  const close = () => bg.remove();
+  const bg = h("div", { class: "modal-bg", onclick: (e) => e.target === bg && close() },
+    h("div", { class: "modal" }, h("h4", null, "Cambiar contraseña"), h("p", null, "La próxima vez entrás con la nueva."), p1,
+      h("div", { class: "actions" },
+        h("button", { class: "btn ghost", onclick: close }, "Cancelar"),
+        h("button", { class: "btn", onclick: async () => {
+          if (p1.value.length < 6) return toast("Mínimo 6 caracteres", true);
+          const { error } = await sb.auth.updateUser({ password: p1.value });
+          if (error) return fail(error, "No pude cambiar la contraseña");
+          toast("Contraseña actualizada"); close();
+        } }, "Guardar"))));
+  document.body.append(bg);
+  p1.focus();
 }
 
 const yearChips = (current, list, onPick) =>
@@ -387,42 +543,56 @@ function viewVotar() {
   const e = edition(y);
   const cats = catsForYear(y, true);
   const noms = nominees();
-  const voted = cats.filter((c) => S.myVotes[c.id]).length;
+  const voted = cats.filter((c) => S.draft[c.id]).length;
   const changes = cats.filter((c) => (S.draft[c.id] ?? null) !== (S.myVotes[c.id] ?? null));
+  const left = cats.length - voted;
+  if (S.openCat === undefined) S.openCat = open ? cats.find((c) => !S.draft[c.id])?.id ?? null : null;
 
-  let banner;
-  if (e?.results_published) banner = h("div", { class: "banner pub" }, "🏆 Los ganadores de " + y + " ya se publicaron. Mirá el Histórico.");
-  else if (open) banner = h("div", { class: "banner open" }, "✅ Votación abierta. Podés cambiar tus votos hasta que cierre",
-    e.voting_closes_at ? " (" + fmtDate(e.voting_closes_at) + ")." : ".", h("br"), h("span", { class: "small" }, "Tu voto es anónimo: nadie ve quién votó qué."));
-  else banner = h("div", { class: "banner closed" }, "🔒 La votación de " + y + " está cerrada.");
+  let status, big;
+  if (e?.results_published) { status = "GANADORES " + y + " PUBLICADOS"; big = "Mirá el Histórico"; }
+  else if (open) { status = "VOTACIÓN " + y + " ABIERTA"; big = cats.length ? (left ? `Te ${left === 1 ? "falta 1 premio" : `faltan ${left} premios`}` : "¡Votaste todo!") : "Sin premios"; }
+  else { status = "VOTACIÓN " + y + " CERRADA"; big = voted ? `Votaste ${voted} de ${cats.length}` : "No votaste"; }
+
+  const pick = (c, id) => {
+    S.draft[c.id] = S.draft[c.id] === id ? null : id;
+    if (S.draft[c.id]) {
+      const idx = cats.indexOf(c);
+      const next = cats.slice(idx + 1).concat(cats.slice(0, idx)).find((x) => !S.draft[x.id]);
+      S.openCat = next ? next.id : null;
+    }
+    render();
+  };
 
   return [
-    pageHead("Votar", "Elegí a quién le das cada premio y tocá Guardar. Podés cambiarlo hasta que cierre la votación."),
-    yearChips(y, years(), async (yy) => { S.voteYear = yy; await loadMyVotes(yy); render(); }),
-    banner,
-    cats.length ? h("div", { class: "card" },
-      h("div", { class: "row" }, h("span", null, "Tus votos " + y), h("b", null, `${voted} / ${cats.length}`)),
-      h("div", { class: "progress" }, h("i", { style: `width:${cats.length ? (voted / cats.length) * 100 : 0}%` }))) : null,
+    pageHead("Votar", "Tocá un premio, elegí a quién se lo das y guardá. Podés cambiarlo hasta que cierre."),
+    years().length > 1 ? yearChips(y, years(), async (yy) => { S.voteYear = yy; S.openCat = undefined; await loadMyVotes(yy); render(); }) : null,
+    h("div", { class: "vote-hero" + (open ? "" : " off") },
+      h("div", { class: "status" }, status),
+      h("div", { class: "big" }, big),
+      cats.length ? h("div", { class: "progress" }, h("i", { style: `width:${(voted / cats.length) * 100}%` })) : null,
+      h("div", { class: "foot" }, h("span", null, `${voted} de ${cats.length} votados`),
+        h("span", null, icon("shield", 14), "Voto anónimo")),
+      open && e?.voting_closes_at ? h("div", { class: "muted small", style: "margin-top:6px" }, "Cierra " + fmtDate(e.voting_closes_at)) : null),
     cats.length === 0 ? h("div", { class: "empty" }, "No hay premios para votar en " + y + ".") : null,
-    cats.map((c) => {
-      const val = S.draft[c.id] ?? "";
-      const changed = (S.draft[c.id] ?? null) !== (S.myVotes[c.id] ?? null);
-      return h("div", { class: "card" + (changed ? " changed" : "") },
-        h("div", { class: "cat" }, h("b", null, c.name), h("small", null, c.description || (S.myVotes[c.id] ? "✔ votado" : ""))),
-        open
-          ? h("select", {
-              class: "input", value: String(val),
-              onchange: (ev) => { S.draft[c.id] = ev.target.value ? Number(ev.target.value) : null; render(); },
-            },
-            h("option", { value: "" }, "— Sin voto —"),
-            noms.map((m) => h("option", { value: String(m.id) }, m.name)),
-            // si votó a alguien que después se desactivó, igual lo mostramos
-            val && !noms.some((m) => m.id === val) ? h("option", { value: String(val) }, mName(val)) : null)
-          : h("div", { class: S.myVotes[c.id] ? "" : "muted" }, S.myVotes[c.id] ? ["Tu voto: ", secret(mName(S.myVotes[c.id]))] : "No votaste"));
+    cats.map((c, i) => {
+      const val = S.draft[c.id] ?? null;
+      const changed = val !== (S.myVotes[c.id] ?? null);
+      const isOpen = open && S.openCat === c.id;
+      return h("div", { class: "vc" + (val ? " done" : "") + (isOpen ? " open" : "") + (changed ? " changed" : "") },
+        h("button", { class: "vc-head", "aria-expanded": isOpen ? "true" : "false", onclick: () => { if (!open) return; S.openCat = isOpen ? null : c.id; render(); } },
+          h("span", { class: "vc-ico" }, val ? (S.hidden ? icon("check", 20) : avatar(val, 42)) : String(i + 1)),
+          h("span", { class: "vc-txt" }, h("b", null, c.name),
+            h("span", null, val ? ["Votaste a ", secret(mName(val)), changed ? " · sin guardar" : ""] : (open ? "Sin votar" : "No votaste"))),
+          open ? h("span", { class: "chev" }, icon("chev", 18)) : null),
+        isOpen ? h("div", { class: "vc-body" },
+          c.description ? h("p", { class: "vc-desc" }, c.description) : null,
+          h("div", { class: "nom-grid" },
+            noms.map((m) => h("button", { class: "nom" + (val === m.id ? " on" : ""), "aria-pressed": val === m.id ? "true" : "false", onclick: () => pick(c, m.id) },
+              avatar(m.id, 40), h("span", { class: "nm" }, m.name))))) : null);
     }),
     open && changes.length
       ? h("div", { class: "savebar" }, h("button", { class: "btn", disabled: S.saving, onclick: () => saveVotes(y, changes) },
-          S.saving ? "Guardando…" : `Guardar ${changes.length} ${changes.length === 1 ? "cambio" : "cambios"}`))
+          S.saving ? "Guardando…" : `Guardar ${changes.length} ${changes.length === 1 ? "voto" : "votos"}`))
       : null,
   ];
 }
@@ -461,7 +631,7 @@ function viewMisVotos() {
   const head = [
     pageHead("Mis votos", "Lo que votaste vos. Nadie más lo ve."),
     h("div", { class: "banner closed" },
-      S.hidden ? "🙈 Tus votos están ocultos. Tocá el ojito de arriba para verlos." : "👀 Tus votos están visibles. Tocá el ojito para ocultarlos."),
+      S.hidden ? "Tus votos están ocultos. Tocá el ojito de arriba para verlos." : "Tus votos están visibles. Tocá el ojito para ocultarlos."),
   ];
   if (!ys.length) return [head, h("div", { class: "empty" }, "Todavía no hay votaciones desde " + VOTES_FROM_YEAR + ".")];
 
@@ -476,7 +646,7 @@ function viewMisVotos() {
       if (won) hits++;
       return h("div", { class: "winner-line" }, h("span", null, c.name),
         h("span", { class: "who" + (v ? "" : " none") },
-          v ? secret([mName(v.nominee_id), won ? " 🏆" : ""]) : "Sin voto"));
+          v ? secret([mName(v.nominee_id), won ? " · ganó" : ""]) : "Sin voto"));
     });
     return [
       h("h3", null, String(y) + (pub ? " · publicado" : votingOpen(y) ? " · votación abierta" : "")),
@@ -504,9 +674,9 @@ function histPorAnio() {
   const cats = catsForYear(y);
   return [
     yearChips(y, years(), (yy) => { S.histYear = yy; render(); }),
-    e?.venue ? h("p", { class: "muted" }, "📍 Sede: " + e.venue) : null,
+    e?.venue ? h("p", { class: "muted" }, "Sede: " + e.venue) : null,
     !isPublished(y)
-      ? h("div", { class: "empty" }, "Los premios " + y + " todavía no se entregaron. 🤫")
+      ? h("div", { class: "empty" }, "Los premios " + y + " todavía no se entregaron.")
       : h("div", { class: "card" }, cats.map((c) => {
           const w = winnersOf(y, c.id);
           return h("div", { class: "winner-line" }, h("span", null, c.name),
@@ -551,7 +721,7 @@ function histPorPremio() {
     }) : h("div", { class: "empty" }, "Nadie lo ganó todavía")),
     h("h3", null, "Nunca lo ganaron"),
     never.length ? h("div", { class: "tags" }, never.map((m) => h("span", { class: "tag" }, m.name)))
-      : h("p", { class: "muted" }, "Todos lo ganaron alguna vez 👀"),
+      : h("p", { class: "muted" }, "Todos lo ganaron alguna vez"),
   ];
 }
 
@@ -603,7 +773,7 @@ const daysToEvent = () => Math.round((new Date(DAY.date) - new Date(todayAR())) 
 function viewHoy() {
   return [
     pageHead("LBDP Day", "Sábado 19/12 · Sede: " + DAY.venue),
-    h("div", { class: "seg" }, [["agenda", "📅 Agenda"], ["beerpong", "🍺 Beer pong"]].map(([k, l]) =>
+    h("div", { class: "seg" }, [["agenda", "Agenda"], ["beerpong", "Beer pong"]].map(([k, l]) =>
       h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l))),
     S.hoySec === "agenda" ? viewAgenda() : viewBeerPong(),
   ];
@@ -616,10 +786,10 @@ function viewAgenda() {
   const nextIdx = items.findIndex((it) => now < it.start);
   const d = daysToEvent();
   let banner;
-  if (d > 1) banner = h("div", { class: "banner pub" }, `⏳ Faltan ${d} días. Llegada 14:00 en punto: el que llega tarde toma shot.`);
-  else if (d === 1) banner = h("div", { class: "banner pub" }, "🔥 ¡Es mañana! Llegada 14:00 en punto: el que llega tarde toma shot.");
-  else if (d === 0 && nowIdx >= 0) banner = h("div", { class: "banner open" }, "🟢 Ahora: " + items[nowIdx].title);
-  else if (d === 0 && nextIdx >= 0) banner = h("div", { class: "banner pub" }, "⏰ Lo próximo: " + items[nextIdx].title + " a las " + items[nextIdx].from);
+  if (d > 1) banner = h("div", { class: "banner pub" }, `Faltan ${d} días. Llegada 14:00 en punto: el que llega tarde toma shot.`);
+  else if (d === 1) banner = h("div", { class: "banner pub" }, "¡Es mañana! Llegada 14:00 en punto: el que llega tarde toma shot.");
+  else if (d === 0 && nowIdx >= 0) banner = h("div", { class: "banner open" }, "Ahora: " + items[nowIdx].title);
+  else if (d === 0 && nextIdx >= 0) banner = h("div", { class: "banner pub" }, "Lo próximo: " + items[nextIdx].title + " a las " + items[nextIdx].from);
   else if (d <= 0) banner = h("div", { class: "banner closed" }, "Terminó el LBDP Day. ¡Hasta el año que viene!");
 
   const live = bpLiveMatch(S.bpYear);
@@ -710,7 +880,7 @@ function viewBeerPong() {
   const B = bpBracket(y);
   const can = bpCanScore(y);
   return [
-    can ? h("p", { class: "muted small", style: "margin:-4px 0 10px" }, "✍️ Sos anotador: podés cargar vasos y marcar ganadores.") : null,
+    can ? h("p", { class: "muted small", style: "margin:-4px 0 10px" }, "Sos anotador: podés cargar vasos y marcar ganadores.") : null,
     h("div", { class: "chips" }, [["vivo", "En vivo"], ["mvp", "MVP"], ["llaves", "Partidos"], ["grupos", "Grupos"]].map(([k, l]) =>
       h("button", { class: "chip" + (S.bpSec === k ? " on" : ""), onclick: () => { S.bpSec = k; render(); } }, l))),
     { vivo: bpVivo, mvp: bpMvp, llaves: bpLlaves, grupos: bpGrupos }[S.bpSec](y, B, can),
@@ -721,7 +891,7 @@ function bpVivo(y, B, can) {
   if (!B.ms.length) return h("div", { class: "empty" }, "No hay torneo cargado.");
   const cur = bpLiveMatch(y, B);
   if (!cur) {
-    if (B.ms.every((m) => m.winner)) return h("div", { class: "empty" }, "🏆 Terminó el torneo. Mirá quién fue el MVP.");
+    if (B.ms.every((m) => m.winner)) return h("div", { class: "empty" }, "Terminó el torneo. Mirá quién fue el MVP.");
     if (B.groupsDone && B.cfg.comodin_id && !B.cfg.partner_id) return [h("div", { class: "empty" }, "Terminaron los grupos."), bpPartnerCard(y, B, can)];
     return h("div", { class: "empty" }, "No hay ningún partido listo para jugar.");
   }
@@ -729,41 +899,46 @@ function bpVivo(y, B, can) {
   const idx = B.ms.indexOf(m);
   const partnerPending = B.groupsDone && B.cfg.comodin_id && !B.cfg.partner_id && m.stage !== "Repechaje";
   const ca = bpSum(m.id, r.a), cb = bpSum(m.id, r.b);
-  const team = (k, ids, label, score) => h("div", { class: "lv-team" + (m.winner === k ? " won" : "") },
-    h("div", { class: "lv-name" }, (m.winner === k ? "🏆 " : "") + bpTeamName(ids, label)),
-    h("div", { class: "lv-score" }, String(score)),
-    h("div", { class: "lv-players" }, ids.map((id) => {
+  const team = (k, ids, label, score, other) => h("div", { class: "lv-team" + (m.winner === k ? " won" : "") + (!m.winner && score > other ? " lead" : "") },
+    ids.length === 1 ? avatar(ids[0], 64) : h("span", { class: "av", style: "width:64px;height:64px;font-size:22px" }, ids.length ? ids.length : "?"),
+    h("div", { class: "lv-name" }, (m.winner === k ? "Ganó · " : "") + bpTeamName(ids, label)),
+    h("div", { class: "lv-score", key: score }, String(score)),
+    h("div", { class: "lv-unit" }, score === 1 ? "vaso" : "vasos"),
+    ids.length ? h("div", { class: "lv-players" }, ids.map((id) => {
       const n = bpCups(m.id, id);
       return can && !m.winner
-        ? h("button", { class: "lv-btn", onclick: () => bpSetCups(m, id, n + 1), "aria-label": "Sumar vaso a " + mName(id) },
-            h("span", null, mName(id)), h("b", null, String(n)), h("i", null, "+1"))
-        : h("div", { class: "lv-row" }, h("span", null, mName(id)), h("b", null, String(n)));
-    })));
+        ? h("button", { class: "lv-plus", onclick: () => bpSetCups(m, id, n + 1), "aria-label": "Sumar vaso a " + mName(id) },
+            "+1 VASO", ids.length > 1 ? h("small", null, mName(id) + " · " + n) : null)
+        : ids.length > 1 ? h("div", { class: "lv-row" }, h("span", null, mName(id)), h("b", null, String(n))) : null;
+    })) : null);
+  const lead = bpMvpRows(B)[0];
   const last = S.bpUndo.at(-1);
   return [
     partnerPending ? bpPartnerCard(y, B, can) : null,
-    h("div", { class: "row", style: "margin-bottom:10px" },
-      h("button", { class: "btn ghost small", disabled: idx <= 0, onclick: () => { S.bpLiveId = B.ms[idx - 1].id; render(); } }, "◀"),
-      h("div", { style: "text-align:center" }, h("b", null, m.stage), h("div", { class: "muted small" }, `Partido ${idx + 1} de ${B.ms.length}` + (m.starts_at ? " · " + m.starts_at : ""))),
-      h("button", { class: "btn ghost small", disabled: idx >= B.ms.length - 1, onclick: () => { S.bpLiveId = B.ms[idx + 1].id; render(); } }, "▶")),
+    h("div", { class: "lv-head" },
+      h("button", { class: "icon-btn", "aria-label": "Partido anterior", disabled: idx <= 0, onclick: () => { S.bpLiveId = B.ms[idx - 1].id; render(); } }, icon("back")),
+      h("div", { class: "mid" },
+        !m.winner && bpReady(r) ? h("span", { class: "pill red", style: "margin-bottom:8px" }, "EN VIVO") : null,
+        h("b", null, m.stage), h("div", { class: "muted small", style: "margin-top:4px" }, `Partido ${idx + 1} de ${B.ms.length}` + (m.starts_at ? " · " + m.starts_at : ""))),
+      h("button", { class: "icon-btn", "aria-label": "Partido siguiente", disabled: idx >= B.ms.length - 1, onclick: () => { S.bpLiveId = B.ms[idx + 1].id; render(); } }, icon("chev"))),
     !bpReady(r) ? h("div", { class: "banner closed" }, "Este cruce se arma solo cuando termina su grupo o el partido anterior.") : null,
-    h("div", { class: "lv-board" }, team("a", r.a, m.label_a, ca), h("div", { class: "lv-vs" }, "VS"), team("b", r.b, m.label_b, cb)),
-    can && bpReady(r) && !m.winner ? h("p", { class: "muted small", style: "text-align:center;margin:8px 0" }, "Tocá el nombre del que embocó para sumarle un vaso.") : null,
-    can && last ? h("button", { class: "btn ghost block", style: "margin-top:8px", onclick: bpUndo },
-      "↩ Deshacer: vaso de " + mName(last.member_id)) : null,
+    h("div", { class: "lv-board" }, team("a", r.a, m.label_a, ca, cb), team("b", r.b, m.label_b, cb, ca)),
+    can && last ? h("button", { class: "btn ghost block", style: "margin-top:12px", onclick: bpUndo },
+      icon("undo", 18), "Deshacer vaso de " + mName(last.member_id)) : null,
     can && bpReady(r) && !m.winner ? h("div", { class: "finish" },
-      h("p", { class: "muted small" }, "Cuando termina el partido:"),
+      h("p", null, "Cuando termina"),
       h("div", { class: "actions" },
         h("button", { class: "btn" + (ca >= cb ? "" : " ghost"), onclick: () => bpFinish(m, "a", bpTeamName(r.a)) }, "Ganó " + bpTeamName(r.a)),
         h("button", { class: "btn" + (cb > ca ? "" : " ghost"), onclick: () => bpFinish(m, "b", bpTeamName(r.b)) }, "Ganó " + bpTeamName(r.b)))) : null,
     m.winner ? h("div", { class: "stack", style: "margin-top:12px" },
-      h("div", { class: "banner pub" }, "🏆 Ganó " + bpTeamName(m.winner === "a" ? r.a : r.b)),
+      h("div", { class: "banner pub" }, "Ganó " + bpTeamName(m.winner === "a" ? r.a : r.b)),
       can ? h("button", { class: "btn ghost block", onclick: async () => {
         if (!(await confirmModal("Reabrir partido", "Se borra el ganador para poder corregir vasos. Los vasos cargados se mantienen.", "Reabrir"))) return;
         bpUpdateMatch(m, { winner: null });
       } }, "Reabrir partido") : null,
       h("button", { class: "btn block", onclick: () => { S.bpLiveId = null; render(); } }, "Ir al próximo partido")) : null,
     m.stage === "Repechaje" ? bpPartnerCard(y, B, can) : null,
+    lead ? h("div", { class: "mvp-strip" }, icon("crown", 22), h("span", null, h("b", null, "Líder MVP: "), mName(lead.id) + " · " + lead.cups + (lead.cups === 1 ? " vaso" : " vasos"))) : null,
   ];
 }
 
@@ -771,7 +946,8 @@ async function bpFinish(m, side, name) {
   if (!(await confirmModal("¿Ganó " + name + "?", "Se cierra el partido y la llave avanza sola.", "Sí, ganó"))) return;
   await bpUpdateMatch(m, { winner: side });
   S.bpLiveId = null; S.bpUndo = []; render();
-  toast("🏆 ¡Ganó " + name + "!");
+  confetti();
+  toast("¡Ganó " + name + "!");
 }
 
 async function bpSetCups(m, id, n, record = true) {
@@ -825,7 +1001,7 @@ async function bpSetPartner(y, id) {
   if (id) toast(mName(bpConfig(y).comodin_id) + " juega con " + mName(id));
 }
 
-function bpMvp(y, B) {
+function bpMvpStats(B) {
   const stats = new Map();
   for (const m of B.ms) {
     const r = B.resolved.get(m.id);
@@ -837,22 +1013,28 @@ function bpMvp(y, B) {
       stats.set(id, s);
     }
   }
-  const waiting = [...stats.values()].filter((s) => !s.pj && !s.cups).map((s) => s.id);
-  const rows = [...stats.values()].filter((s) => s.pj || s.cups).map((s) => ({ ...s, avg: s.pj ? s.cups / s.pj : 0 }))
-    .sort((a, b) => b.cups - a.cups || b.avg - a.avg || mName(a.id).localeCompare(mName(b.id), "es"));
+  return [...stats.values()];
+}
+const bpMvpRows = (B) => bpMvpStats(B).filter((s) => s.pj || s.cups).map((s) => ({ ...s, avg: s.pj ? s.cups / s.pj : 0 }))
+  .sort((a, b) => b.cups - a.cups || b.avg - a.avg || mName(a.id).localeCompare(mName(b.id), "es"));
+
+function bpMvp(y, B) {
+  const waiting = bpMvpStats(B).filter((s) => !s.pj && !s.cups).map((s) => s.id);
+  const rows = bpMvpRows(B);
   if (!rows.length) return h("div", { class: "empty" }, "Todavía no se jugó ningún partido. Acá va a aparecer quién emboca más vasos.");
   const leader = rows[0].cups > 0 ? rows[0] : null;
   let pos = 0, prevKey = null;
   return [
     leader ? h("div", { class: "card hero" },
-      h("div", { class: "muted small" }, "MVP del torneo"),
-      h("div", { class: "hero-name" }, "👑 " + mName(leader.id)),
+      avatar(leader.id, 76, "grad"),
+      h("div", { class: "muted small", style: "margin-top:10px" }, "MVP del torneo"),
+      h("div", { class: "hero-name" }, mName(leader.id)),
       h("div", { class: "muted small" }, `${leader.cups} vasos en ${leader.pj} ${leader.pj === 1 ? "partido" : "partidos"}`)) : null,
     h("div", { class: "card" }, rows.map((s) => {
       const key = s.cups + "|" + s.avg;
       if (key !== prevKey) { pos++; prevKey = key; }
-      return h("div", { class: "rank" + (pos === 1 && s.cups > 0 ? " top1" : "") },
-        h("span", { class: "pos" }, String(pos)),
+      return h("div", { class: "rank wav" + (pos === 1 && s.cups > 0 ? " top1" : "") },
+        h("span", { class: "pos" }, String(pos)), avatar(s.id, 36),
         h("div", null, h("div", { class: "name" }, mName(s.id)),
           h("div", { class: "det" }, `${s.pj} ${s.pj === 1 ? "partido" : "partidos"} · promedio ${s.avg.toFixed(1)}`)),
         h("span", { class: "num" }, String(s.cups)));
@@ -869,9 +1051,9 @@ function bpLlaves(y, B, can) {
     const ca = bpSum(m.id, r.a), cb = bpSum(m.id, r.b);
     return h("button", { class: "match-row", onclick: () => { S.bpLiveId = m.id; S.bpSec = "vivo"; render(); window.scrollTo(0, 0); } },
       h("div", { class: "mr-head" }, h("span", null, (m.starts_at || "") + " · " + m.stage), h("span", { class: "pill " + cls }, st)),
-      h("div", { class: "mr-team" + (m.winner === "a" ? " won" : "") }, h("span", null, bpTeamName(r.a, m.label_a)), h("b", null, bpReady(r) ? String(ca) : "")),
-      h("div", { class: "mr-team" + (m.winner === "b" ? " won" : "") }, h("span", null, bpTeamName(r.b, m.label_b)), h("b", null, bpReady(r) ? String(cb) : "")),
-      S.me?.is_admin && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); bpEditTeams(m, r); } }, "✎ equipos a mano") : null);
+      h("div", { class: "mr-team" + (m.winner === "a" ? " won" : "") }, r.a.length === 1 ? avatar(r.a[0], 26) : null, h("span", { class: "n" }, bpTeamName(r.a, m.label_a)), h("b", null, bpReady(r) ? String(ca) : "")),
+      h("div", { class: "mr-team" + (m.winner === "b" ? " won" : "") }, r.b.length === 1 ? avatar(r.b[0], 26) : null, h("span", { class: "n" }, bpTeamName(r.b, m.label_b)), h("b", null, bpReady(r) ? String(cb) : "")),
+      S.me?.is_admin && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); bpEditTeams(m, r); } }, "Editar equipos a mano") : null);
   };
   return [
     h("h3", null, "Fase de grupos"),
@@ -919,7 +1101,7 @@ function bpGrupos(y, B) {
       h("div", { class: "card" },
         h("div", { class: "gt gt-head" }, h("span", null, "Jugador"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Vasos")),
         t.rows.map((r, i) => h("div", { class: "gt" + (i < 2 && r.pj ? " qual" : "") },
-          h("span", null, h("b", null, bpTeamName(r.ids, r.label)), h("small", { class: "muted" }, " " + r.label)),
+          h("span", null, r.ids.length === 1 ? avatar(r.ids[0], 28) : null, h("b", null, bpTeamName(r.ids, r.label)), h("small", { class: "muted" }, r.label)),
           h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, `${r.vf}-${r.vc}`)))),
     ]),
     h("p", { class: "muted small" }, "PJ jugados · PG ganados · Vasos a favor-en contra. Ordena por ganados y después vasos a favor. Pasan los 2 primeros de cada grupo a cuartos."),
@@ -966,7 +1148,7 @@ function viewResultados() {
   const head = [
     pageHead("Resultados", "Conteo de votos en vivo para los presentadores."),
     presYears.length > 1 ? yearChips(y, presYears, (yy) => { S.resYear = yy; S.results = null; fetchResults(); render(); }) : null,
-    h("div", { class: "banner pub" }, "🎤 Solo los presentadores de " + y + " ven esta pantalla."),
+    h("div", { class: "banner pub" }, "Solo los presentadores de " + y + " ven esta pantalla."),
   ];
   if (!r) return [head, h("div", { class: "empty" }, "Cargando…")];
   if (r.error) return [head, h("div", { class: "empty" }, r.error)];
@@ -1002,8 +1184,8 @@ function viewResultados() {
               "Se cierra la votación y el más votado de cada premio pasa al Histórico (empates = ganan todos). Los premios que no se votan quedan como los cargaste.", "Publicar"))) return;
             const { error } = await sb.rpc("publish_results", { p_year: y });
             if (error) return fail(error, "No se pudo publicar");
-            await loadPublic(); toast("🏆 ¡Ganadores publicados!"); render();
-          } }, "🏆 Publicar ganadores"),
+            await loadPublic(); toast("¡Ganadores publicados!"); render();
+          } }, "Publicar ganadores"),
       h("p", { class: "muted small" }, "Actualizado " + r.at.toLocaleTimeString("es-AR"))),
   ];
 }
@@ -1016,7 +1198,7 @@ function resultCard(y, c, counts, big = false) {
   return h("div", { class: "card" + (big ? " big" : "") },
     h("div", { class: "cat" }, h("b", null, c.name), h("small", null, total + " votos")),
     rows.length ? rows.map((x) => h("div", { class: "bar-row" + (x.votes === max ? " lead" : "") },
-      h("div", { class: "lbl" }, h("b", null, (x.votes === max ? "🏆 " : "") + mName(x.member_id)), h("span", { class: "muted" }, `${x.votes} · ${Math.round((x.votes / total) * 100)}%`)),
+      h("div", { class: "lbl" }, h("b", null, "" + mName(x.member_id)), h("span", { class: "muted" }, `${x.votes} · ${Math.round((x.votes / total) * 100)}%`)),
       h("div", { class: "bar" }, h("i", { style: `width:${(x.votes / max) * 100}%` }))))
       : h("p", { class: "muted small" }, "Sin votos todavía"));
 }
@@ -1028,18 +1210,36 @@ function revealView(y, counts) {
   S.revealIdx = Math.min(Math.max(S.revealIdx, 0), cats.length - 1);
   const c = cats[S.revealIdx];
   const go = (d) => { S.revealIdx += d; S.revealShown = false; render(); };
+  const rows = counts.filter((x) => x.category_id === c.id).sort((p, q) => q.votes - p.votes);
+  const total = rows.reduce((t, x) => t + x.votes, 0);
+  const max = rows[0]?.votes || 0;
+  const winners = c.votable ? rows.filter((x) => x.votes === max && max > 0).map((x) => x.member_id)
+    : S.winners.filter((w) => w.year === y && w.category_id === c.id).map((w) => w.member_id);
+  const shown = S.revealShown;
   return [
-    h("div", { class: "row", style: "margin-bottom:10px" },
-      h("button", { class: "btn ghost small", disabled: S.revealIdx === 0, onclick: () => go(-1) }, "◀ Anterior"),
-      h("span", { class: "muted small" }, `${S.revealIdx + 1} / ${cats.length}`),
-      h("button", { class: "btn ghost small", disabled: S.revealIdx === cats.length - 1, onclick: () => go(1) }, "Siguiente ▶")),
-    !c.votable || S.revealShown
-      ? resultCard(y, c, counts, true)
-      : h("div", { class: "card big reveal-cover" },
-          h("div", { class: "reveal-title" }, c.name),
-          c.description ? h("p", { class: "muted" }, c.description) : null,
-          h("p", { class: "muted small" }, counts.filter((x) => x.category_id === c.id).reduce((s, x) => s + x.votes, 0) + " votos"),
-          h("button", { class: "btn block", onclick: () => { S.revealShown = true; render(); } }, "🥁 Revelar")),
+    h("div", { class: "rv-dots" }, cats.map((_, i) => h("span", { class: i <= S.revealIdx ? "on" : "" }))),
+    h("div", { class: "reveal-stage" },
+      h("div", { class: "rv-kicker" }, `PREMIO ${S.revealIdx + 1} DE ${cats.length}`),
+      petardo(),
+      h("div", { class: "rv-kicker" }, "Y EL PREMIO"),
+      h("div", { class: "reveal-title" }, c.name),
+      c.description ? h("p", { class: "muted small", style: "margin:2px 0 0" }, c.description) : null,
+      h("div", { class: "rv-kicker", style: "margin-top:10px" }, "ES PARA…"),
+      shown
+        ? (winners.length
+            ? h("div", { class: "rv-winner" },
+                h("div", { class: "row", style: "justify-content:center;gap:8px" }, winners.map((id) => avatar(id, 86))),
+                h("div", { class: "nm" }, joinNames(winners.map(mName))),
+                c.votable ? h("div", { class: "muted small" }, `${max} ${max === 1 ? "voto" : "votos"} de ${total}` + (winners.length > 1 ? " · empate" : "")) : h("div", { class: "muted small" }, "Elegido a mano"))
+            : h("div", { class: "rv-mystery", style: "font-size:28px" }, c.votable ? "Sin votos" : "Cargalo en Ganadores"))
+        : h("div", { class: "rv-mystery" }, "?")),
+    h("div", { class: "stack" },
+      shown
+        ? h("button", { class: "btn block", style: "height:58px;font-size:18px", disabled: S.revealIdx === cats.length - 1, onclick: () => go(1) }, "Siguiente premio")
+        : h("button", { class: "btn block", style: "height:58px;font-size:18px", onclick: () => { S.revealShown = true; render(); confetti(); } }, "Revelar ganador"),
+      h("div", { class: "row" },
+        h("button", { class: "btn ghost small", disabled: S.revealIdx === 0, onclick: () => go(-1) }, icon("back", 16), "Anterior"),
+        shown && c.votable ? h("button", { class: "btn ghost small", onclick: () => { S.reveal = false; render(); } }, "Ver todos los votos") : null)),
   ];
 }
 
@@ -1100,9 +1300,9 @@ function viewAdmin() {
   ];
 }
 
-function promptModal(title, text, placeholder, okLabel = "Guardar") {
+function promptModal(title, text, placeholder, okLabel = "Guardar", value = "") {
   return new Promise((resolve) => {
-    const input = h("input", { class: "input", placeholder, style: "margin-bottom:14px" });
+    const input = h("input", { class: "input", placeholder, value, style: "margin-bottom:14px" });
     const close = (v) => { bg.remove(); resolve(v); };
     const bg = h("div", { class: "modal-bg", onclick: (e) => e.target === bg && close(null) },
       h("div", { class: "modal" }, h("h4", null, title), h("p", null, text), input,
@@ -1142,15 +1342,15 @@ function adminUsuarios() {
             const { error } = await sb.rpc("admin_reset_password", { p_user: p.user_id, p_password: pw });
             if (error) return fail(error, "No se pudo resetear");
             toast("Contraseña de " + p.username + " cambiada");
-          } }, "🔑"),
+          } }, icon("lock", 16)),
           p.user_id === S.me.user_id ? null : h("button", { class: "btn danger small", onclick: async () => {
             if (!(await confirmModal("Desvincular a " + p.username, "La cuenta queda sin integrante y " + mName(p.member_id) + " se libera para registrarse de nuevo. Sus votos de este año se mantienen.", "Desvincular", true))) return;
             const { error } = await sb.from("profiles").delete().eq("user_id", p.user_id);
             if (error) return fail(error);
             await loadAdminExtras(); render(); toast("Desvinculado");
-          } }, "✕")))) : h("p", { class: "muted" }, "Nadie se registró todavía.")),
+          } }, "Quitar")))) : h("p", { class: "muted" }, "Nadie se registró todavía.")),
     h("h3", null, `Sin cuenta todavía (${missing.length})`),
-    missing.length ? h("div", { class: "tags" }, missing.map((m) => h("span", { class: "tag" }, m.name))) : h("p", { class: "muted" }, "¡Están todos! 🎉"),
+    missing.length ? h("div", { class: "tags" }, missing.map((m) => h("span", { class: "tag" }, m.name))) : h("p", { class: "muted" }, "¡Están todos!"),
   ];
 }
 
@@ -1185,13 +1385,13 @@ function adminEdiciones() {
         onchange: (ev) => run(sb.from("editions").update({ voting_closes_at: ev.target.value ? new Date(ev.target.value).toISOString() : null }).eq("year", y), "Cierre guardado") });
       return h("div", { class: "card" },
         h("div", { class: "cat" }, h("b", null, String(y)),
-          h("small", null, e.results_published ? "🏆 Publicada" : votingOpen(y) ? "🟢 Votando" : "Cerrada")),
+          h("small", null, e.results_published ? "Publicada" : votingOpen(y) ? "Votando" : "Cerrada")),
         h("div", { class: "stack" },
           venue,
           h("div", { class: "row" }, h("span", null, "Votación abierta"),
             toggle(e.voting_open, async (v) => {
               if (v && e.results_published) return toast("Primero ocultá los ganadores en Resultados", true), render();
-              run(sb.from("editions").update({ voting_open: v }).eq("year", y), v ? "Votación abierta 🟢" : "Votación cerrada 🔒");
+              run(sb.from("editions").update({ voting_open: v }).eq("year", y), v ? "Votación abierta" : "Votación cerrada");
             })),
           h("label", { class: "fld" }, "Cierre automático (opcional)", closes)));
     }),
