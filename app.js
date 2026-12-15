@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612151800";
-import { createQuiz } from "./quiz.js?v=202612151800";
+import { createAwards } from "./awards.js?v=202612151900";
+import { createQuiz } from "./quiz.js?v=202612151900";
 
 const $app = document.getElementById("app");
 
@@ -454,7 +454,7 @@ function render() {
   const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin, perfil: viewPerfil }[S.tab]();
   const light = resolvedTheme() === "light";
   const header = h("header", { class: "top" },
-    h("div", { class: "brand" }, petardo(), h("div", { style: "min-width:0" }, h("div", { class: "brand-t" }, "LBDP AWARDS"), h("small", null, "@" + S.me.username))),
+    h("div", { class: "brand" }, walker(), h("div", { style: "min-width:0" }, h("div", { class: "brand-t" }, "LBDP AWARDS"), h("small", null, "@" + S.me.username))),
     h("div", { class: "hdr-actions" },
       h("button", { class: "icon-btn", "aria-label": light ? "Pasar a modo oscuro" : "Pasar a modo claro", onclick: () => setTheme(light ? "dark" : "light") }, icon(light ? "moon" : "sun", 19)),
       h("button", {

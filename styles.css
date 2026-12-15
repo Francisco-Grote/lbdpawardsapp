@@ -430,3 +430,8 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .splash { gap: 18px; }
 .splash .loader .walker { height: min(300px, 45dvh); }
 #toast.wait { display: flex; align-items: center; gap: 10px; }
+
+/* Logo del encabezado: más grande y caminando, sin agrandar la barra */
+.brand { overflow: visible; }
+.brand .walker { height: 60px; margin: -8px 0; }
+@media (max-width: 350px) { .brand-t { font-size: 21px; letter-spacing: .5px; } }
