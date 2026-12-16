@@ -3,7 +3,7 @@
 // Grupos → el comodín elige compañero entre los eliminados → repechaje → semis → final.
 // La llave se arma sola; cargan los mismos anotadores que en el beer pong.
 // ---------------------------------------------------------------------------
-export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore, editTeams, year }) {
+export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore, editTeams, cols, year }) {
   let matches = [], cfg = {}, sec = "vivo", viewId = null;
   const inflight = new Set();
   const isAdmin = () => !!S.me?.is_admin;
@@ -174,17 +174,17 @@ export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avat
         side("a", r.a, m.label_a, m.score_a), side("b", r.b, m.label_b, m.score_b),
         isAdmin() && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); editTeams(m, r, updateMatch); } }, "Editar equipos a mano") : null);
     };
-    return [h("h3", null, "Fase de grupos"), matches.filter(isGroup).map(row), h("h3", null, "Eliminación"), partnerCard(B, can), matches.filter((m) => !isGroup(m)).map(row)];
+    return [h("h3", null, "Fase de grupos"), cols(matches.filter(isGroup).map(row)), h("h3", null, "Eliminación"), partnerCard(B, can), cols(matches.filter((m) => !isGroup(m)).map(row))];
   }
 
   function vGrupos(B, can) {
     return [
-      B.tables.map((t) => [h("h3", null, t.name), h("div", { class: "card" },
+      cols(B.tables.map((t) => h("div", null, h("h3", null, t.name), h("div", { class: "card" },
         h("div", { class: "gt gt-head" }, h("span", null, "Pareja"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Dif.")),
         t.rows.map((r) => { const d = r.pf - r.pc; return h("div", { class: "gt ft-gt" },
           h("span", null, duo(r.ids, 32), h("span", { class: "ft-nm" }, h("b", null, name(r.ids)),
             isAdmin() ? h("button", { class: "ft-link", onclick: () => editPair(r) }, "Cambiar pareja") : null)),
-          h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, d > 0 ? "+" + d : String(d))); }))]),
+          h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, d > 0 ? "+" + d : String(d))); }))))),
       partnerCard(B, can),
       h("p", { class: "muted small" }, "PJ jugados · PG ganados · Dif. diferencia de puntos. Los dos primeros y el mejor segundo van directo a semis. El peor segundo juega el repechaje contra el comodín y su elegido."),
     ];

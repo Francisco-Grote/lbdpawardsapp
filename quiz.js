@@ -6,7 +6,7 @@
 // El estado sale siempre de quiz_state() en la base: si está oculto devuelve null
 // y para el resto del grupo es como si no existiera.
 // ---------------------------------------------------------------------------
-export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, walker, confetti, toggle, render, year, isScreen }) {
+export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, walker, confetti, toggle, render, cols, year, isScreen }) {
   const APP_URL = "francisco-grote.github.io/lbdpawardsapp";
   const LETTERS = ["A", "B", "C", "D"];
   let Q = null;            // último estado del servidor
@@ -396,7 +396,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       h("h3", null, `Preguntas (${questions.length})`),
       h("button", { class: "btn block", style: "margin-bottom:12px", onclick: () => editor(null) }, "Agregar pregunta"),
       questions.length ? null : h("div", { class: "empty" }, "Todavía no hay preguntas. Cargá todas las que quieras."),
-      questions.map((q, i) => h("div", { class: "card" },
+      cols(questions.map((q, i) => h("div", { class: "card" },
         h("div", { class: "qz-aq" }, h("b", null, `${i + 1}. ${q.question}`),
           h("div", { class: "small" }, q.options.map((o, n) => h("div", { class: n === q.correct ? "qz-correct" : "muted" }, `${LETTERS[n]}. ${o}${n === q.correct ? " ✓" : ""}`)))),
         h("div", { class: "row", style: "margin-top:10px" },
@@ -404,7 +404,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
           h("div", { class: "qz-acts" },
             small("up", "Subir", () => move(i, -1), i === 0), small("down", "Bajar", () => move(i, 1), i === questions.length - 1),
             small("pencil", "Editar", () => editor(q)),
-            small("trash", "Borrar", async () => { if (await confirmModal("Borrar pregunta", q.question, "Borrar", true)) save(sb.from("quiz_questions").delete().eq("id", q.id), "Pregunta borrada"); }))))),
+            small("trash", "Borrar", async () => { if (await confirmModal("Borrar pregunta", q.question, "Borrar", true)) save(sb.from("quiz_questions").delete().eq("id", q.id), "Pregunta borrada"); })))))),
     ];
   }
 

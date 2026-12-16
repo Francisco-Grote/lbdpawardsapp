@@ -21,4 +21,5 @@ Stack: HTML/JS sin build + [Supabase](https://supabase.com) (Postgres, Auth y Re
 - `supabase/quiz.sql`: tablas y funciones del quiz. Las preguntas no van al repo (es público): se cargan en Admin → Quiz.
 - `petardo-salta.svg` (cargas y esperas: salta los premios), `petardo-logo.svg` (encabezado) y `petardo-camina.svg` (botones y avisos): el logo animado.
 - `supabase/futtenis.sql` + `futtenis.js`: torneo de fútbol tenis por parejas (oculto hasta que se habilita en Admin → Ediciones).
+- `responsive.css`: tablet, compu (menú lateral), pantallas grandes y celu acostado.
 - `config.js`: URL y anon key de Supabase (la anon key es pública por diseño).

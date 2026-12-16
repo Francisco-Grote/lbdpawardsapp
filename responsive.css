@@ -1,0 +1,120 @@
+/* =====================================================================
+   RESPONSIVE — el celu es la base (styles.css). Acá: tablet (700+), compu (1024+),
+   pantallas grandes (1500+), celu acostado y uso con mouse.
+   ===================================================================== */
+header.top { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+
+/* ---------- Mouse y teclado ---------- */
+button, select, label.dd { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--g1); outline-offset: 2px; }
+.input:focus-visible { outline: none; }
+@media (hover: hover) {
+  .btn:hover:not(:disabled), .lv-plus:hover, .chip.on:hover { filter: brightness(1.08); }
+  .btn.ghost:hover:not(:disabled), .chip:not(.on):hover, .icon-btn:hover:not(:disabled), .nom:not(.on):hover,
+  .match-row:hover, .list-row:hover, .ft-choose button:hover, .qz-banner:hover { border-color: var(--tint-line); background-color: var(--tint); color: var(--text); }
+  .seg button:not(.on):hover, nav.tabs button:not(.on):hover { color: var(--text); }
+  .vc-head[aria-expanded]:hover { background: var(--soft); }
+}
+
+/* ---------- Tablet ---------- */
+@media (min-width: 700px) {
+  body:not(.tv) #app { max-width: 820px; }
+  main { padding-top: 26px; }
+  h2.title { font-size: 52px; }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; align-items: start; }
+  .cols > .card, .cols > .match-row { height: 100%; margin: 0 0 14px; height: calc(100% - 14px); }
+  .cols > .vc.open { grid-column: 1 / -1; }
+  .cols > div > h3:first-child { margin-top: 14px; }
+  /* Listas largas: dos columnas que se leen de arriba hacia abajo */
+  .card.two { columns: 2; column-gap: 44px; column-rule: 1px solid var(--line); }
+  .card.two > * { break-inside: avoid; }
+  .card.two > .row { margin: 0; padding: 7px 0; }
+  .nom-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .narrow, .qz > *, main:has(.prof-top) > *, .lv-board, .finish, .timeline { max-width: 680px; margin-left: auto; margin-right: auto; }
+  .qz > .qz-play, .qz > .qz-late { width: 100%; }
+  .qz-opts { grid-template-columns: 1fr 1fr; }
+  .qz-opt { min-height: 92px; }
+  .qz-q { font-size: 26px; }
+  .chips { flex-wrap: wrap; }
+  .dd { max-width: 360px; }
+  .dd-row { grid-template-columns: repeat(2, minmax(0, 260px)); }
+  .lv-head { max-width: 680px; margin-left: auto; margin-right: auto; }
+  .savebar .btn { max-width: 420px; }
+  .tl-item { padding: 18px 22px; }
+  .login form { max-width: 380px; }
+  /* Ventanas emergentes centradas en vez de pegadas abajo */
+  .modal-bg { align-items: center; padding: 24px; }
+  .modal { max-width: 520px; border: 1px solid var(--line2); border-radius: 28px; padding: 24px; animation: pop .22s ease both; }
+  .modal::before { display: none; }
+}
+
+/* ---------- Compu: menú a la izquierda ---------- */
+@media (min-width: 1024px) {
+  body:not(.tv) #app { --side: 216px; --page: 960px; max-width: none; }
+  body:not(.tv) #app:has(> nav.tabs) {
+    display: grid; grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(28px, 1fr) var(--side) 40px minmax(0, var(--page)) minmax(28px, 1fr);
+  }
+  header.top { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 0; padding-left: 0; padding-right: 0; }
+  .brand { grid-column: 2 / 4; }
+  .hdr-actions { grid-column: 4; justify-self: end; }
+  main { grid-column: 4; grid-row: 2; min-width: 0; padding: 32px 0 64px; }
+  .brand-t { font-size: 30px; }
+  h2.title { font-size: 60px; }
+  .page-head .sub { font-size: 16px; }
+
+  nav.tabs { position: sticky; top: 100px; left: auto; right: auto; bottom: auto; grid-column: 2; grid-row: 2; align-self: start; margin-top: 32px; padding: 0; display: block; }
+  nav.tabs .inner { flex-direction: column; gap: 4px; height: auto; padding: 10px; border-radius: 24px; box-shadow: var(--shadow); }
+  nav.tabs button { flex: none; width: 100%; flex-direction: row; justify-content: flex-start; gap: 12px; height: 50px; padding: 0 14px; border-radius: 16px; font-size: 15px; }
+  nav.tabs button .ic { padding: 0; background: none !important; }
+  nav.tabs button.on { background: var(--tint); }
+
+  .narrow, .qz > *, main:has(.prof-top) > *, .lv-board, .finish, .timeline, .lv-head { max-width: 760px; }
+  .timeline { max-width: none; grid-template-columns: 1fr 1fr; }
+  .nom-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+  .nom { padding: 14px 4px; }
+  .savebar { position: sticky; left: auto; right: auto; bottom: 24px; padding: 8px 0 0; }
+  #toast { bottom: 36px; }
+}
+@media (min-width: 1500px) {
+  body:not(.tv) #app { --side: 240px; --page: 1160px; }
+  .cols:not(:has(> div > h3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---------- Celu acostado: la barra de arriba no se queda fija comiendo pantalla ---------- */
+@media (max-height: 480px) and (max-width: 1023px) {
+  header.top { position: static; }
+  nav.tabs { bottom: calc(6px + var(--safe-b)); }
+  nav.tabs .inner { height: 50px; }
+  nav.tabs button .ic { padding: 2px 12px; }
+  .splash .loader .walker { height: 60dvh; }
+}
+/* Compu con ventana bajita: que el menú siempre se pueda alcanzar */
+@media (min-width: 1024px) and (max-height: 480px) { header.top { position: static; } nav.tabs { top: 12px; } }
+
+/* ---------- Pantallas de proyectar abiertas en vertical (celu o tablet parada) ---------- */
+@media (orientation: portrait) {
+  .qtv { --u: min(1.75vw, 1.1vh); height: auto; min-height: 100dvh; overflow: visible; }
+  .qtv-main, .aw-main { padding-left: calc(var(--u) * 2.5); padding-right: calc(var(--u) * 2.5); }
+  .qtv-foot { grid-template-columns: 1fr; justify-items: center; gap: 12px; padding-bottom: calc(16px + var(--safe-b)); }
+  .qtv-ctl { flex-wrap: wrap; justify-content: center; }
+  .t-lobby, .t-media, .aw-stage { grid-template-columns: 1fr; justify-items: center; align-content: center; text-align: center; }
+  .t-media { grid-template-rows: minmax(calc(var(--u) * 30), 1fr) auto; justify-items: stretch; }
+  .t-media .t-opts { grid-template-columns: 1fr 1fr; }
+  .t-media .t-opt { min-height: calc(var(--u) * 8); text-align: left; }
+  .t-opts { gap: calc(var(--u) * 1.2); }
+  .t-row { grid-template-columns: calc(var(--u) * 3) auto 1fr calc(var(--u) * 7) calc(var(--u) * 8); }
+  .t-track { display: none; }
+  .t-pod { flex-direction: column; align-items: center; }
+  .t-steps { grid-template-columns: repeat(3, calc(var(--u) * 15)); }
+  .aw-cat { justify-content: center; }
+  .aw-all { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 700px) { .lv-board ~ .stack, .lv-board ~ .btn.block, .lv-board ~ .mvp-strip { width: 100%; max-width: 680px; margin-left: auto; margin-right: auto; } .lv-board ~ .btn.block { display: flex; } }
+@media (min-width: 1024px) { .lv-board ~ .stack, .lv-board ~ .btn.block, .lv-board ~ .mvp-strip { max-width: 760px; } }
+
+/* Celu chico con las 6 pestañas del admin */
+@media (max-width: 400px) { nav.tabs .inner:has(button:nth-child(6)) button { font-size: 10px; letter-spacing: -.2px; } }
+@media (max-width: 350px) { nav.tabs .inner:has(button:nth-child(6)) button { font-size: 8.5px; } nav.tabs .inner { padding: 0 3px; } nav.tabs button .ic { padding: 4px 9px; } }

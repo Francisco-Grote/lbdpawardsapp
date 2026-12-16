@@ -1,8 +1,8 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612152210";
-import { createFutTenis } from "./futtenis.js?v=202612152210";
-import { createQuiz } from "./quiz.js?v=202612152210";
+import { createAwards } from "./awards.js?v=202612161600";
+import { createFutTenis } from "./futtenis.js?v=202612161600";
+import { createQuiz } from "./quiz.js?v=202612161600";
 
 const $app = document.getElementById("app");
 
@@ -157,6 +157,8 @@ const walker = (cls = "") => h("img", {
   src: STILL ? "logo.png" : cls === "mini" ? "petardo-camina.svg" : cls === "logo-run" ? "petardo-logo.svg" : "petardo-salta.svg",
   class: "walker " + cls, alt: "", draggable: "false" });
 const loader = (text, ...extra) => h("div", { class: "loader", role: "status" }, walker(), h("p", null, text), extra);
+// En el celu es una lista común; en tablet y compu, dos columnas (responsive.css)
+const cols = (...kids) => h("div", { class: "cols" }, kids);
 const initials = (name) => { const w = (name || "?").trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
 function avatar(id, size = 36, extra = "") {
   const m = member(id);
@@ -340,11 +342,11 @@ async function start() {
 // Quiz en vivo (quiz.js). ?pantalla=quiz = pantalla para proyectar; ?quiz = entra directo a jugar (QR).
 const PARAMS = new URLSearchParams(location.search);
 const IS_SCREEN = PARAMS.get("pantalla") === "quiz";
-const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, walker, confetti, toggle, render, year: 2026, isScreen: IS_SCREEN }) : null;
+const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, petardo, walker, confetti, toggle, render, cols, year: 2026, isScreen: IS_SCREEN }) : null;
 // ?pantalla=premios = entrega de premios para proyectar (solo presentadores)
 const IS_AWARDS = PARAMS.get("pantalla") === "premios";
 const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) : null;
-const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: bpCanScore, editTeams: bpEditTeams, year: 2026 }) : null;
+const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: bpCanScore, editTeams: bpEditTeams, cols, year: 2026 }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
@@ -636,7 +638,7 @@ function viewVotar() {
         h("span", null, icon("shield", 14), "Voto anónimo")),
       open && e?.voting_closes_at ? h("div", { class: "muted small", style: "margin-top:6px" }, "Cierra " + fmtDate(e.voting_closes_at)) : null),
     cats.length === 0 ? h("div", { class: "empty" }, "No hay premios para votar en " + y + ".") : null,
-    cats.map((c, i) => {
+    cols(cats.map((c, i) => {
       const val = S.draft[c.id] ?? null;
       const changed = val !== (S.myVotes[c.id] ?? null);
       const isOpen = open && S.openCat === c.id;
@@ -652,7 +654,7 @@ function viewVotar() {
           h("div", { class: "nom-grid" },
             noms.map((m) => h("button", { class: "nom" + (val === m.id ? " on" : ""), "aria-pressed": val === m.id ? "true" : "false", onclick: () => pick(c, m.id) },
               avatar(m.id, 40), h("span", { class: "nm" }, m.name))))) : null);
-    }),
+    })),
     open && changes.length
       ? h("div", { class: "savebar" }, h("button", { class: "btn", disabled: S.saving, onclick: () => saveVotes(y, changes) },
           S.saving ? [walker("mini"), "Guardando…"] : `Guardar ${changes.length} ${changes.length === 1 ? "voto" : "votos"}`))
@@ -713,7 +715,7 @@ function viewMisVotos() {
     });
     return [
       h("h3", null, String(y) + (pub ? " · publicado" : votingOpen(y) ? " · votación abierta" : "")),
-      mine.length ? h("div", { class: "card" }, lines) : h("p", { class: "muted" }, "No votaste en " + y + "."),
+      mine.length ? h("div", { class: "card two" }, lines) : h("p", { class: "muted" }, "No votaste en " + y + "."),
       pub && mine.length ? h("p", { class: "muted small" }, `Le pegaste a ${hits} de ${mine.length} ganadores.`) : null,
     ];
   })];
@@ -742,7 +744,7 @@ function histRecibidos() {
       h("span", { class: "cat-ic big", style: "width:58px;height:58px;border-radius:19px" }, icon("cap", 30)),
       h("div", { class: "hero-name" }, grads.length + " recibidos"),
       h("div", { class: "muted small" }, "Los del grupo que ya tienen el título")),
-    h("div", { class: "card" }, grads.map((m) => h("div", { class: "rank wav" },
+    h("div", { class: "card two" }, grads.map((m) => h("div", { class: "rank wav" },
       icon("cap", 20), avatar(m.id, 40),
       h("div", null, h("div", { class: "name" }, m.name), h("div", { class: "det" }, m.degree)),
       h("span"))),
@@ -759,7 +761,7 @@ function histPorAnio() {
     e?.venue ? h("p", { class: "muted" }, "Sede: " + e.venue) : null,
     !isPublished(y)
       ? h("div", { class: "empty" }, "Los premios " + y + " todavía no se entregaron.")
-      : h("div", { class: "card" }, cats.map((c) => {
+      : h("div", { class: "card two" }, cats.map((c) => {
           const w = winnersOf(y, c.id);
           return h("div", { class: "winner-line" }, h("span", { class: "wl-cat" }, catBadge(c.name, 30), c.name),
             h("span", { class: "who" + (w.length ? "" : " none") }, w.length ? joinNames(w) : "Desierto"));
@@ -784,13 +786,13 @@ function histPorPremio() {
 
   return [
     category(cid)?.description ? h("p", { class: "muted" }, category(cid).description) : null,
-    h("h3", null, "Ganadores por año"),
+    cols(h("div", null, h("h3", null, "Ganadores por año"),
     h("div", { class: "card" }, pubYears.length ? pubYears.map((y) => {
       const w = winnersOf(y, cid);
       return h("div", { class: "winner-line" }, h("span", { class: "year-badge" }, String(y)),
         h("span", { class: "who" + (w.length ? "" : " none") }, w.length ? joinNames(w) : "Desierto"));
-    }) : h("div", { class: "empty" }, "Sin datos todavía")),
-    h("h3", null, "Quién lo ganó más"),
+    }) : h("div", { class: "empty" }, "Sin datos todavía"))),
+    h("div", null, h("h3", null, "Quién lo ganó más"),
     h("div", { class: "card" }, ranking.length ? ranking.map((r) => {
       if (r.n !== prev) { pos++; prev = r.n; }
       return h("div", { class: "rank" + (pos === 1 ? " top1" : "") },
@@ -798,7 +800,7 @@ function histPorPremio() {
         h("div", null, h("div", { class: "name" }, mName(r.id) + (member(r.id)?.active ? "" : " (ex)")),
           h("div", { class: "det" }, r.years.sort().join(" · "))),
         h("span", { class: "num" }, "×" + r.n));
-    }) : h("div", { class: "empty" }, "Nadie lo ganó todavía")),
+    }) : h("div", { class: "empty" }, "Nadie lo ganó todavía")))),
     h("h3", null, "Nunca lo ganaron"),
     never.length ? h("div", { class: "tags" }, never.map((m) => h("span", { class: "tag" }, m.name)))
       : h("p", { class: "muted" }, "Todos lo ganaron alguna vez"),
@@ -1151,11 +1153,11 @@ function bpLlaves(y, B, can) {
   };
   return [
     h("h3", null, "Fase de grupos"),
-    B.ms.filter(isGroup).map(row),
+    cols(B.ms.filter(isGroup).map(row)),
     h("h3", null, "Eliminación"),
     !B.groupsDone ? h("p", { class: "muted small" }, "Pasan los 2 primeros de cada grupo a cuartos. Cada cruce se arma solo cuando termina su grupo o el partido anterior.") : null,
     bpPartnerCard(y, B, can),
-    B.ms.filter((m) => !isGroup(m)).map(row),
+    cols(B.ms.filter((m) => !isGroup(m)).map(row)),
     S.me?.is_admin ? bpScorersCard(y) : null,
   ];
 }
@@ -1190,14 +1192,14 @@ function bpEditTeams(m, r, save = bpUpdateMatch) {
 function bpGrupos(y, B) {
   if (!B.tables.length) return h("div", { class: "empty" }, "Sin fase de grupos.");
   return [
-    B.tables.map((t) => [
+    cols(B.tables.map((t) => h("div", null,
       h("h3", null, t.name),
       h("div", { class: "card" },
         h("div", { class: "gt gt-head" }, h("span", null, "Jugador"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Vasos")),
         t.rows.map((r, i) => h("div", { class: "gt" + (i < 2 && r.pj ? " qual" : "") },
           h("span", null, r.ids.length === 1 ? avatar(r.ids[0], 28) : null, h("b", null, bpTeamName(r.ids, r.label)), h("small", { class: "muted" }, r.label)),
           h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, `${r.vf}-${r.vc}`)))),
-    ]),
+    ))),
     h("p", { class: "muted small" }, "PJ jugados · PG ganados · Vasos a favor-en contra. Ordena por ganados y después vasos a favor. Pasan los 2 primeros de cada grupo a cuartos."),
     B.cfg.comodin_id ? h("p", { class: "muted small" }, "Comodín: " + mName(B.cfg.comodin_id) + ".") : null,
   ];
@@ -1264,7 +1266,7 @@ function viewResultados() {
       h("button", { class: S.reveal ? "" : "on", onclick: () => { S.reveal = false; render(); } }, "Todo en vivo"),
       h("button", { class: S.reveal ? "on" : "", onclick: () => { S.reveal = true; S.revealShown = false; render(); } }, "Uno por uno")),
 
-    S.reveal ? revealView(y, counts) : catsForYear(y).map((c) => resultCard(y, c, counts)),
+    S.reveal ? h("div", { class: "narrow" }, revealView(y, counts)) : cols(catsForYear(y).map((c) => resultCard(y, c, counts))),
 
     h("div", { class: "stack", style: "margin-top:16px" },
       e?.results_published
@@ -1426,7 +1428,7 @@ function adminUsuarios() {
           });
         } }))),
     h("h3", null, `Con cuenta (${S.adminProfiles.length})`),
-    h("div", { class: "card" }, S.adminProfiles.length ? S.adminProfiles.map((p) =>
+    h("div", { class: "card two" }, S.adminProfiles.length ? S.adminProfiles.map((p) =>
       h("div", { class: "row", style: "padding:6px 0" },
         h("div", null, h("b", null, mName(p.member_id)), h("div", { class: "muted small" }, "usuario: " + p.username + (p.is_admin ? " · admin" : ""))),
         h("div", { class: "row", style: "gap:6px" },
@@ -1471,7 +1473,7 @@ function adminEdiciones() {
         } }, "Crear")),
       h("p", { class: "muted small" }, "Copia los premios del último año. Después ajustás en Premios.")),
 
-    years().map((y) => {
+    cols(years().map((y) => {
       const e = edition(y);
       const venue = h("input", { class: "input", value: e.venue || "", placeholder: "Sede",
         onchange: (ev) => run(sb.from("editions").update({ venue: ev.target.value || null }).eq("year", y), "Sede guardada") });
@@ -1495,7 +1497,7 @@ function adminEdiciones() {
           bpMatchesOf(y).length ? h("div", { class: "row" },
             h("div", null, "Torneo de beer pong", h("div", { class: "muted small" }, e.bp_open ? "Lo ven todos en LBDP Day." : "Oculto: solo lo ves vos.")),
             toggle(e.bp_open, (v) => run(sb.from("editions").update({ bp_open: v }).eq("year", y), v ? "Beer pong habilitado" : "Beer pong oculto"))) : null));
-    }),
+    })),
   ];
 }
 const toLocalInput = (iso) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -1507,7 +1509,7 @@ function adminPremios() {
   return [
     yearChips(y, years(), (yy) => { S.adminYear = yy; render(); }),
     h("p", { class: "muted small" }, "“En " + y + "” = el premio existe ese año. “Se vota” = aparece en Votar (si no, se carga a mano en Resultados/Ganadores)."),
-    all.map((c) => {
+    cols(all.map((c) => {
       const ec = S.edCats.find((x) => x.year === y && x.category_id === c.id);
       return h("div", { class: "card" },
         h("div", { class: "cat" }, h("b", { class: "wl-cat" }, catBadge(c.name, 32), c.name), h("small", null, c.description || "")),
@@ -1518,7 +1520,7 @@ function adminPremios() {
         })),
         ec ? h("div", { class: "row" }, h("span", null, "Se vota en la app"),
           toggle(ec.votable, (v) => run(sb.from("edition_categories").update({ votable: v }).match({ year: y, category_id: c.id })))) : null);
-    }),
+    })),
     h("div", { class: "card" },
       h("div", { class: "cat" }, h("b", null, "Premio nuevo")),
       h("div", { class: "form-inline" }, name, h("button", { class: "btn small", onclick: async () => {
@@ -1542,7 +1544,7 @@ function adminIntegrantes() {
         run(sb.from("members").insert({ name: n }), n + " agregado");
       } }, "Agregar")),
       h("p", { class: "muted small" }, "Después se registra solo desde la app con el código del grupo.")),
-    S.members.slice().sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name)).map((m) =>
+    cols(S.members.slice().sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name)).map((m) =>
       h("div", { class: "card" },
         h("div", { class: "cat" }, h("b", null, m.name), h("small", null, m.active ? "" : "ex integrante")),
         h("input", { class: "input", style: "margin-bottom:10px", value: m.aka || "", placeholder: "Otros nombres (ej. Nachito)",
@@ -1550,7 +1552,7 @@ function adminIntegrantes() {
         h("input", { class: "input", style: "margin-bottom:10px", value: m.degree || "", placeholder: "Título si se recibió (ej. Arquitecto)",
           onchange: (e) => run(sb.from("members").update({ degree: e.target.value.trim() || null }).eq("id", m.id), "Guardado") }),
         h("div", { class: "row" }, h("span", null, "Está en el grupo"), toggle(m.active, (v) => run(sb.from("members").update({ active: v }).eq("id", m.id)))),
-        h("div", { class: "row" }, h("span", null, "Se lo puede votar"), toggle(m.nominable, (v) => run(sb.from("members").update({ nominable: v }).eq("id", m.id)))))),
+        h("div", { class: "row" }, h("span", null, "Se lo puede votar"), toggle(m.nominable, (v) => run(sb.from("members").update({ nominable: v }).eq("id", m.id))))))),
   ];
 }
 
@@ -1560,7 +1562,7 @@ function adminPresentadores() {
   return [
     yearChips(y, years(), (yy) => { S.adminYear = yy; render(); }),
     h("p", { class: "muted small" }, "Los presentadores de " + y + " son los únicos que ven los resultados en vivo de ese año. También votan y se los puede votar."),
-    h("div", { class: "card" }, S.members.filter((m) => m.active).sort(byName).map((m) =>
+    h("div", { class: "card two" }, S.members.filter((m) => m.active).sort(byName).map((m) =>
       h("div", { class: "row" }, h("span", null, m.name),
         toggle(set.has(m.id), async (v) => {
           const q = v ? sb.from("presenters").insert({ year: y, member_id: m.id })
@@ -1578,7 +1580,7 @@ function adminGanadores() {
   return [
     yearChips(y, years(), (yy) => { S.adminYear = yy; render(); }),
     h("p", { class: "muted small" }, "Corregí ganadores a mano (histórico, empates, premios que no se votan). Tocá un nombre para marcarlo o desmarcarlo."),
-    catsForYear(y).map((c) => winnerPicker(y, c, c.votable ? "votado" : "a mano")),
+    cols(catsForYear(y).map((c) => winnerPicker(y, c, c.votable ? "votado" : "a mano"))),
   ];
 }
 
