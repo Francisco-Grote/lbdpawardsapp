@@ -189,7 +189,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       Q.joined ? walker() : null,
       h("div", { class: "hero-name" }, Q.joined ? "Estás adentro" : "LBDP Quiz"),
       h("p", { class: "muted" }, Q.joined ? "Mirá la pantalla grande: arranca en cualquier momento."
-        : "Respondés desde acá. Cuanto más rápido aciertes, más puntos."),
+        : "Respondés desde acá. El primero que acierta se lleva 1.000 puntos, el segundo 950, el tercero 900 y así."),
       Q.joined ? null : joinBtn(isAdmin() ? "Jugar yo también" : "Entrar a jugar"),
       Q.board.length ? h("div", { class: "qz-players" }, Q.board.map((b) => h("div", null, avatar(b.id, 44), h("span", null, mName(b.id))))) : null);
   }
@@ -205,8 +205,10 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       h("div", { class: "qz-opts" }, Q.q.options.map((o, i) =>
         h("button", { class: `qz-opt c${i}` + (mine === i ? " on" : mine != null || over ? " off" : ""), disabled: mine != null || over || (isAdmin() && !Q.joined), onclick: () => answer(i) },
           h("span", { class: "l" }, LETTERS[i]), h("span", null, o)))),
-      h("p", { class: "qz-wait", "aria-live": "polite" }, mine != null ? [walker("mini"), "Respuesta enviada. Esperando al resto…"] : over ? "Se acabó el tiempo" : ""));
+      h("p", { class: "qz-wait", "aria-live": "polite" }, mine != null ? [walker("mini"), "Respuesta enviada. Cuando termine el tiempo ves si acertaste."] : over ? "Se acabó el tiempo" : ""));
   }
+  // El 1° que acierta se lleva todo y cada puesto resta un 5 % (50 puntos)
+  const puesto = (p) => { const n = Math.round((Q.q.points - p) / (Q.q.points / 20)) + 1; return n === 1 ? "Fuiste el más rápido" : `Fuiste el ${n}° en acertar`; };
   function pReveal() {
     const me = myRow(), ok = Q.mine != null && Q.mine === Q.correct;
     const correct = h("p", { class: "muted" }, "Era ", h("b", { class: "qz-correct" }, `${LETTERS[Q.correct]}. ${Q.q.options[Q.correct]}`));
@@ -214,7 +216,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
     return h("div", { class: "card hero qz-res " + (ok ? "ok" : "bad") }, questionTop(),
       h("div", { class: "qz-mark" }, ok ? "¡Bien!" : Q.mine == null ? "No respondiste" : "Le erraste"),
       h("div", { class: "big-num" }, "+" + pts(me?.last ?? 0)),
-      ok ? null : correct,
+      ok ? h("p", { class: "muted", style: "margin:0" }, puesto(me?.last ?? 0)) : correct,
       h("p", null, `Vas ${me.rank}° con ${pts(me.pts)} puntos`));
   }
   const rows = (list) => h("div", { class: "card" }, list.map((b) =>

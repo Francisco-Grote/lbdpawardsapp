@@ -79,17 +79,13 @@ drop policy if exists quiz_answers_admin on public.quiz_answers;
 create policy quiz_answers_admin on public.quiz_answers for select to authenticated using (public.is_admin());
 
 -- ---------------------------------------------------------------------
--- Interno: corta la pregunta si se acabó el tiempo o ya contestaron todos.
+-- Interno: muestra la respuesta cuando se acaba el tiempo. Nunca antes, aunque hayan contestado
+-- todos los que entraron: siempre puede sumarse alguien más. El admin la puede cortar a mano.
 -- ---------------------------------------------------------------------
 create or replace function public.quiz_tick(p_year int)
 returns void language sql volatile security definer set search_path = public as $$
   update quiz_game g set phase = 'reveal', phase_at = clock_timestamp()
-  where g.year = p_year and g.phase = 'question' and (
-    clock_timestamp() > g.ends_at + interval '1200 milliseconds'
-    or (exists (select 1 from quiz_players p where p.year = g.year)
-        and not exists (
-          select 1 from quiz_players p where p.year = g.year and not exists (
-            select 1 from quiz_answers a where a.question_id = g.q_id and a.member_id = p.member_id))));
+  where g.year = p_year and g.phase = 'question' and clock_timestamp() > g.ends_at + interval '1200 milliseconds';
 $$;
 
 -- Devuelve el integrante si puede jugar; si está oculto y no sos admin, es como si no existiera.
@@ -162,12 +158,13 @@ begin
   insert into quiz_players (year, member_id) values (p_year, me) on conflict do nothing;
 end $$;
 
--- Una sola respuesta por pregunta. Correcta al toque = puntaje completo; sobre la hora = la mitad.
+-- Una sola respuesta por pregunta. Puntaje en cascada: el 1° que acierta se lleva todo (1000), el 2° 50 menos (950),
+-- el 3° 900… En las que valen doble, 2000, 1900, 1800… Las erradas no cuentan para el orden.
 create or replace function public.quiz_answer(p_year int, p_question int, p_choice int)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   me int := public.quiz_me(p_year);
-  g quiz_game; q quiz_questions; t timestamptz := clock_timestamp(); v_ms int;
+  g quiz_game; q quiz_questions; t timestamptz := clock_timestamp(); v_ms int; v_pos int;
 begin
   if me is null then raise exception 'El quiz no está habilitado' using errcode = '42501'; end if;
   select * into g from quiz_game where year = p_year for share;
@@ -179,9 +176,10 @@ begin
   if p_choice is null or p_choice < 0 or p_choice >= cardinality(q.options) then raise exception 'Opción inválida'; end if;
   v_ms := greatest(0, least(q.seconds * 1000, (extract(epoch from t - g.starts_at) * 1000)::int));
   insert into quiz_players (year, member_id) values (p_year, me) on conflict do nothing;
+  perform pg_advisory_xact_lock(7301, q.id); -- de a uno, para que dos clics juntos no queden en el mismo puesto
+  select count(*) into v_pos from quiz_answers where question_id = q.id and choice = q.correct;
   insert into quiz_answers (question_id, member_id, choice, ms, points)
-  values (q.id, me, p_choice, v_ms,
-          case when p_choice = q.correct then round(q.points * (1 - 0.5 * v_ms / (q.seconds * 1000.0)))::int else 0 end)
+  values (q.id, me, p_choice, v_ms, case when p_choice = q.correct then greatest(0, q.points - v_pos * q.points / 20) else 0 end)
   on conflict do nothing;
 end $$;
 
