@@ -62,22 +62,24 @@ begin
   end loop;
 end $$;
 
--- Fixture 2026 (19/12)
+-- Fixture 2026 (19/12). Marcos y Colo no juegan fútbol tenis (sí beer pong).
+-- 5 parejas: Grupo A de 3 y Grupo B de 2 (ida y vuelta). Comodín: Gabi, elige compañero
+-- entre los del 3° del Grupo A y juega el repechaje contra el peor 2°.
 with p(label, n1, n2) as (values
   ('A1', 'Waton', 'Alejo'), ('A2', 'Cobayo', 'Juani'), ('A3', 'Mateo', 'Peño'),
-  ('B1', 'Fede', 'Chino'), ('B2', 'Aleman', 'Paipe'), ('B3', 'Colo', 'Gabi')),
+  ('B1', 'Fede', 'Chino'), ('B2', 'Aleman', 'Paipe')),
 t as (select label, array[(select id from public.members where name = n1), (select id from public.members where name = n2)] ids from p),
 f(n, stage, hora, a, b) as (values
   (1, 'Grupo A', '15:30', 'A1', 'A2'), (2, 'Grupo B', '15:39', 'B1', 'B2'),
-  (3, 'Grupo A', '15:48', 'A1', 'A3'), (4, 'Grupo B', '15:57', 'B1', 'B3'),
-  (5, 'Grupo A', '16:06', 'A2', 'A3'), (6, 'Grupo B', '16:15', 'B2', 'B3'),
-  (7, 'Repechaje', '16:24', 'Peor 2°', 'Comodín + elegido'),
-  (8, 'Semi 1', '16:33', 'Mejor 1°', 'Gan. Repechaje'),
-  (9, 'Semi 2', '16:42', 'Otro 1°', 'Mejor 2°'),
-  (10, 'Final', '16:51', 'Gan. Semi 1', 'Gan. Semi 2'))
+  (3, 'Grupo A', '15:48', 'A1', 'A3'), (4, 'Grupo B', '15:57', 'B2', 'B1'),
+  (5, 'Grupo A', '16:06', 'A2', 'A3'),
+  (6, 'Repechaje', '16:15', 'Peor 2°', 'Comodín + elegido'),
+  (7, 'Semi 1', '16:24', 'Mejor 1°', 'Gan. Repechaje'),
+  (8, 'Semi 2', '16:33', 'Otro 1°', 'Mejor 2°'),
+  (9, 'Final', '16:42', 'Gan. Semi 1', 'Gan. Semi 2'))
 insert into public.ft_matches (year, sort_order, stage, starts_at, label_a, label_b, team_a, team_b)
 select 2026, n, stage, hora, a, b,
   coalesce((select ids from t where label = a), '{}'), coalesce((select ids from t where label = b), '{}')
 from f on conflict (year, sort_order) do nothing;
 insert into public.ft_config (year, comodin_id)
-select 2026, id from public.members where name = 'Marcos' on conflict (year) do nothing;
+select 2026, id from public.members where name = 'Gabi' on conflict (year) do nothing;

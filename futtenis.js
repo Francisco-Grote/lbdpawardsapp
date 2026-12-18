@@ -156,7 +156,7 @@ export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avat
       can && !started ? h("button", { class: "btn ghost small", onclick: () => setPartner(null) }, "Cambiar") : null));
     if (!B.done) return h("div", { class: "card" }, h("div", { class: "row" },
       h("div", { class: "ft-pair" }, avatar(cfg.comodin_id, 44), h("div", null, h("b", null, "Comodín: " + com),
-        h("div", { class: "muted small" }, "Cuando terminen los grupos elige compañero entre los 4 eliminados y juega el repechaje.")))));
+        h("div", { class: "muted small" }, "Cuando terminen los grupos elige compañero entre los eliminados y juega el repechaje.")))));
     return h("div", { class: "card changed" }, h("div", { class: "cat" }, h("b", null, com + " elige compañero"), h("small", null, "eliminados en grupos")),
       can ? h("div", { class: "ft-choose" }, B.out.map((id) => h("button", { onclick: () => setPartner(id) }, avatar(id, 52), h("span", null, mName(id)))))
         : h("p", { class: "muted small", style: "margin:0" }, "Esperando que elija: " + joinNames(B.out.map(mName))));
