@@ -911,7 +911,15 @@ const bpMatchesOf = (y) => S.bpMatches.filter((m) => m.year === y).sort((a, b) =
 const bpConfig = (y) => S.bpConfig.find((c) => c.year === y) || {};
 const bpCups = (matchId, memberId) => S.bpShots.find((x) => x.match_id === matchId && x.member_id === memberId)?.cups ?? 0;
 const bpSum = (matchId, ids) => ids.reduce((s, id) => s + bpCups(matchId, id), 0);
-const bpTeamName = (ids, label) => ids.length ? ids.map(mName).join(" / ") : (label || "A definir");
+// Nombre de equipo: si en la fase de grupos la etiqueta no es tipo "A1", es el nombre de la pareja
+const bpTeamLabel = (ids) => {
+  if (!ids || ids.length < 2) return null;
+  const key = [...ids].sort((a, b) => a - b).join();
+  for (const m of S.bpMatches || []) for (const [l, t] of [[m.label_a, m.team_a], [m.label_b, m.team_b]])
+    if (l && t?.length && [...t].sort((a, b) => a - b).join() === key && !/^[A-Z]\d+$/.test(l)) return l;
+  return null;
+};
+const bpTeamName = (ids, label) => ids.length ? (bpTeamLabel(ids) || ids.map(mName).join(" / ")) : (label || "A definir");
 const isGroup = (m) => m.stage.startsWith("Grupo");
 function bpCanScore(y) {
   if (!S.me) return false;
@@ -1197,7 +1205,7 @@ function bpGrupos(y, B) {
       h("div", { class: "card" },
         h("div", { class: "gt gt-head" }, h("span", null, "Jugador"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Vasos")),
         t.rows.map((r, i) => h("div", { class: "gt" + (i < 2 && r.pj ? " qual" : "") },
-          h("span", null, r.ids.length === 1 ? avatar(r.ids[0], 28) : null, h("b", null, bpTeamName(r.ids, r.label)), h("small", { class: "muted" }, r.label)),
+          h("span", null, r.ids.length === 1 ? avatar(r.ids[0], 28) : null, h("b", null, bpTeamName(r.ids, r.label)), h("small", { class: "muted" }, bpTeamLabel(r.ids) ? r.ids.map(mName).join(" / ") : r.label)),
           h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, `${r.vf}-${r.vc}`)))),
     ))),
     h("p", { class: "muted small" }, "PJ jugados · PG ganados · Vasos a favor-en contra. Ordena por ganados y después vasos a favor. Pasan los 2 primeros de cada grupo a cuartos."),
