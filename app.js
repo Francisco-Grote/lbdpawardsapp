@@ -952,11 +952,14 @@ function bpBracket(y) {
   // Los cruces se arman con las etiquetas: "1° A" = primero del Grupo A, "Gan. Cuartos 1" = ganador de ese partido
   const resolved = new Map();
   const winnerOf = (stage) => { const m = ms.find((x) => x.stage === stage); const r = m && resolved.get(m.id); return m?.winner && r ? r[m.winner] : []; };
+  const loserOf = (stage) => { const m = ms.find((x) => x.stage === stage); const r = m && resolved.get(m.id); return m?.winner && r ? r[m.winner === "a" ? "b" : "a"] : []; };
   const fromLabel = (label) => {
     let mm = /^(\d+)° ([A-Z])$/.exec(label || "");
     if (mm) { const t = tables.find((x) => x.name === "Grupo " + mm[2]); return t && groupDone(t.name) ? (t.rows[Number(mm[1]) - 1]?.ids || []) : []; }
     mm = /^Gan\. (.+)$/.exec(label || "");
-    return mm ? winnerOf(mm[1]) : [];
+    if (mm) return winnerOf(mm[1]);
+    mm = /^Perd\. (.+)$/.exec(label || ""); // perdedor de ese partido (3er puesto)
+    return mm ? loserOf(mm[1]) : [];
   };
   for (const m of ms) {
     const a = m.team_a.length || isGroup(m) ? m.team_a : fromLabel(m.label_a);
