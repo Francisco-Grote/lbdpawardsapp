@@ -1242,7 +1242,7 @@ function viewResultados() {
   const r = S.results?.year === y ? S.results : null;
   const e = edition(y);
   const head = [
-    pageHead("Resultados", "Conteo de votos en vivo para los presentadores."),
+    pageHead("Resultados", "Avance de la votación y entrega de premios."),
     presYears.length > 1 ? yearChips(y, presYears, (yy) => { S.resYear = yy; S.results = null; fetchResults(); render(); }) : null,
     h("div", { class: "banner pub" }, "Solo los presentadores de " + y + " ven esta pantalla."),
   ];
@@ -1262,11 +1262,14 @@ function viewResultados() {
       h("div", { class: "progress" }, h("i", { style: `width:${pct}%` }))),
 
     h("button", { class: "btn block", style: "margin-top:14px", onclick: awards.open }, "Proyectar la entrega de premios"),
-    h("div", { class: "seg", style: "margin-top:14px" },
-      h("button", { class: S.reveal ? "" : "on", onclick: () => { S.reveal = false; render(); } }, "Todo en vivo"),
-      h("button", { class: S.reveal ? "on" : "", onclick: () => { S.reveal = true; S.revealShown = false; render(); } }, "Uno por uno")),
+    h("p", { class: "muted small", style: "margin-top:10px" }, "Los ganadores no se ven hasta que los revelás, uno por uno."),
 
-    S.reveal ? h("div", { class: "narrow" }, revealView(y, counts)) : cols(catsForYear(y).map((c) => resultCard(y, c, counts))),
+    h("div", { class: "narrow", style: "margin-top:14px" }, revealView(y, counts)),
+
+    catsForYear(y).some((c) => !c.votable)
+      ? [h("h3", { style: "margin:20px 0 8px" }, "Premios a mano"),
+         cols(catsForYear(y).filter((c) => !c.votable).map((c) => winnerPicker(y, c, "Se define en la entrega")))]
+      : null,
 
     h("div", { class: "stack", style: "margin-top:16px" },
       e?.results_published
@@ -1285,19 +1288,6 @@ function viewResultados() {
           } }, "Publicar ganadores"),
       h("p", { class: "muted small" }, "Actualizado " + r.at.toLocaleTimeString("es-AR"))),
   ];
-}
-
-function resultCard(y, c, counts, big = false) {
-  if (!c.votable) return winnerPicker(y, c, "Se define en la entrega");
-  const rows = counts.filter((x) => x.category_id === c.id).sort((a, b) => b.votes - a.votes || mName(a.member_id).localeCompare(mName(b.member_id)));
-  const total = rows.reduce((s, x) => s + x.votes, 0);
-  const max = rows[0]?.votes || 0;
-  return h("div", { class: "card" + (big ? " big" : "") },
-    h("div", { class: "cat" }, h("b", { class: "wl-cat" }, catBadge(c.name, 32), c.name), h("small", null, total + " votos")),
-    rows.length ? rows.map((x) => h("div", { class: "bar-row" + (x.votes === max ? " lead" : "") },
-      h("div", { class: "lbl" }, h("b", null, "" + mName(x.member_id)), h("span", { class: "muted" }, `${x.votes} · ${Math.round((x.votes / total) * 100)}%`)),
-      h("div", { class: "bar" }, h("i", { style: `width:${(x.votes / max) * 100}%` }))))
-      : h("p", { class: "muted small" }, "Sin votos todavía"));
 }
 
 // Modo presentación: un premio por pantalla, se revela con un botón
@@ -1336,7 +1326,7 @@ function revealView(y, counts) {
         : h("button", { class: "btn block", style: "height:58px;font-size:18px", onclick: () => { S.revealShown = true; render(); confetti(); } }, "Revelar ganador"),
       h("div", { class: "row" },
         h("button", { class: "btn ghost small", disabled: S.revealIdx === 0, onclick: () => go(-1) }, icon("back", 16), "Anterior"),
-        shown && c.votable ? h("button", { class: "btn ghost small", onclick: () => { S.reveal = false; render(); } }, "Ver todos los votos") : null)),
+        null)),
   ];
 }
 

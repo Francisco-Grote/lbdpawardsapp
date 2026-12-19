@@ -67,7 +67,7 @@ export function createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, me
         !shown ? null : o.ids.length
           ? [h("h1", { class: names.length > 22 ? "xs" : names.length > 10 ? "sm" : "" }, names),
              c.votable ? h("p", { class: "aw-votes" }, (o.ids.length > 1 ? "Empate con " : "Con ") + `${o.max} de ${o.total} votos`) : null]
-          : h("p", { class: "aw-votes" }, c.votable ? "Nadie votó este premio" : "Elegí al ganador desde el celu: Resultados → Todo en vivo")));
+          : h("p", { class: "aw-votes" }, c.votable ? "Nadie votó este premio" : "Elegí al ganador desde el celu: Resultados → Premios a mano")));
   }
   function paint() {
     if (!root) return;
