@@ -47,3 +47,18 @@ end $$;
 
 -- Cumpleaños de cada uno ("MM-DD", sin año). Se avisan arriba de las noticias.
 alter table public.members add column if not exists birthday text check (birthday ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+
+-- Cada noticia se ve 7 días desde que se publica. Después no se borra: queda solo para el admin (Archivo).
+alter table public.news add column if not exists published_at timestamptz;
+update public.news set published_at = now() where published and published_at is null;
+create or replace function public.news_stamp() returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.published and (tg_op = 'INSERT' or not old.published or new.published_at is null) then new.published_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists news_stamp on public.news;
+create trigger news_stamp before insert or update on public.news for each row execute function public.news_stamp();
+drop policy if exists news_read on public.news;
+create policy news_read on public.news for select to authenticated
+  using ((published and published_at > now() - interval '7 days' and public.has_profile()) or public.is_admin());
+-- Las fotos siguen la misma regla: la política lee "news" con los permisos de cada uno.

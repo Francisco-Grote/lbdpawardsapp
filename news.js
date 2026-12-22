@@ -1,14 +1,14 @@
 // ---------------------------------------------------------------------------
-// LBDP NEWS: noticias del grupo con fotos, guardadas por año (News → Noticias)
+// LBDP NEWS: noticias del grupo con fotos, que se ven una semana y después pasan al archivo del admin
 //  - Publica el admin (o deja borradores); las leen todos.
 //  - Las fotos van a un bucket privado y se muestran con links firmados.
 //  - WhatsApp: se comparte desde el celu del admin al grupo; la app no guarda teléfonos.
 //  - ?news abre las noticias, ?news=12 va a esa noticia, ?news=nueva abre el formulario (admin).
 // ---------------------------------------------------------------------------
-const MAX_PHOTOS = 10, MAX_SIDE = 1600, URL_TTL = 6 * 3600;
+const MAX_PHOTOS = 10, MAX_SIDE = 1600, URL_TTL = 6 * 3600, LIVE_DAYS = 7; // LIVE_DAYS: el mismo plazo está en supabase/news.sql (news_read)
 
 export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) {
-  let items = [], failed = false, loaded = false, year = null, target = null;
+  let items = [], failed = false, loaded = false, year = null, target = null, archive = false;
   const urls = new Map(); // ruta → { url, exp }
   const isAdmin = () => !!S.me?.is_admin;
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
@@ -16,6 +16,9 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
   const monthOf = (d) => cap(asDate(d).toLocaleDateString("es-AR", { month: "long" }));
   const dayOf = (d) => cap(asDate(d).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }));
+  // Cada noticia se ve 7 días desde que se publica. Después queda guardada en el archivo (solo admin).
+  const endsAt = (n) => new Date(new Date(n.published_at).getTime() + LIVE_DAYS * 86400000);
+  const isLive = (n) => n.published && endsAt(n) > new Date();
   const linkTo = (n) => `${location.origin}${location.pathname}?news=${n.id}`;
 
   async function load() {
@@ -38,10 +41,13 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
   // ---------- Pantalla ----------
   function view() {
     if (!loaded) return loader("Cargando noticias…");
-    const ys = [...new Set([Number(today().slice(0, 4)), ...items.map((n) => Number(n.happened_on.slice(0, 4)))])].sort((a, b) => b - a);
-    if (target) { const t = items.find((n) => n.id === target); if (t) year = Number(t.happened_on.slice(0, 4)); }
-    if (!ys.includes(year)) year = items.length ? Number(items[0].happened_on.slice(0, 4)) : ys[0];
-    const list = items.filter((n) => n.happened_on.startsWith(String(year)));
+    const old = items.filter((n) => n.published && !isLive(n));
+    if (target) { const t = items.find((n) => n.id === target); if (t) { archive = isAdmin() && old.includes(t); year = Number(t.happened_on.slice(0, 4)); } }
+    if (!isAdmin()) archive = false;
+    const pool = archive ? old : items.filter((n) => isLive(n) || (!n.published && isAdmin()));
+    const ys = [...new Set(pool.map((n) => Number(n.happened_on.slice(0, 4))))].sort((a, b) => b - a);
+    if (!ys.includes(year)) year = ys[0];
+    const list = archive ? pool.filter((n) => n.happened_on.startsWith(String(year))) : pool;
     const months = [];
     for (const n of list) {
       const m = monthOf(n.happened_on);
@@ -59,10 +65,13 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
         h("button", { class: "btn", onclick: () => compose() }, icon("camera"), "Subir noticia"),
         h("button", { class: "btn ghost", onclick: push.notifyAll }, icon("bell"), "Avisar a todos"),
         waLink("Avisar por WhatsApp", `*LBDP NEWS* 🧨\n\nEntrá a la app para ver las noticias de esta semana 👇\n${location.origin}${location.pathname}?news`, "nw-wa")) : null,
-      ys.length > 1 ? dropdown("Año", year, ys.map((y) => [y, String(y)]), (v) => { year = Number(v); render(); }) : null,
+      isAdmin() ? h("div", { class: "seg" }, [[false, "Esta semana"], [true, `Archivo (${old.length})`]].map(([k, l]) =>
+        h("button", { class: archive === k ? "on" : "", onclick: () => { archive = k; render(); } }, l))) : null,
+      archive ? h("p", { class: "muted small nw-note" }, "Las que ya cumplieron una semana. Solo las ves vos.") : null,
+      archive && ys.length > 1 ? dropdown("Año", year, ys.map((y) => [y, String(y)]), (v) => { year = Number(v); render(); }) : null,
       failed ? h("div", { class: "empty" }, "No se pudieron cargar las noticias. ", h("button", { class: "btn ghost small", onclick: async () => { await load(); render(); } }, "Reintentar"))
         : list.length ? months.map(({ m, list }) => [h("h3", null, m), cols(list.map(card))])
-        : h("div", { class: "empty" }, `Todavía no hay noticias de ${year}.`),
+        : h("div", { class: "empty" }, archive ? "Todavía no hay noticias archivadas." : "No hay noticias esta semana."),
     ];
   }
 
@@ -95,12 +104,13 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
             urlOf(p) ? h("img", { src: urlOf(p), alt: "", loading: "lazy" }) : null))),
         n.photos.length > 1 ? count : null) : null,
       h("div", { class: "nw-body" },
-        h("div", { class: "nw-date" }, dayOf(n.happened_on), n.published ? null : h("span", { class: "pill tbd" }, "BORRADOR")),
+        h("div", { class: "nw-date" }, dayOf(n.happened_on), n.published ? null : h("span", { class: "pill tbd" }, "BORRADOR"),
+          isAdmin() && isLive(n) ? h("span", null, "· se ve hasta el " + endsAt(n).toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "numeric" })) : null),
         h("h4", null, n.title),
         n.body ? h("p", null, n.body) : null,
         isAdmin() ? h("div", { class: "nw-actions" },
-          n.published
-            ? h("button", { class: "btn small", onclick: () => shareSheet(n) }, "Mandar por WhatsApp")
+          isLive(n) ? h("button", { class: "btn small", onclick: () => shareSheet(n) }, "Mandar por WhatsApp")
+            : n.published ? h("button", { class: "btn ghost small", onclick: () => again(n) }, "Mostrar otra semana")
             : h("button", { class: "btn small", onclick: () => publish(n) }, "Publicar"),
           h("button", { class: "icon-btn", "aria-label": "Editar noticia", onclick: () => compose(n) }, icon("pencil", 18)),
           h("button", { class: "icon-btn", "aria-label": "Borrar noticia", onclick: () => remove(n) }, icon("trash", 18))) : null));
@@ -177,7 +187,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
         if (gone.length) sb.storage.from("news").remove(gone).catch(() => {});
         close();
         await load();
-        year = Number(data.happened_on.slice(0, 4)); render();
+        archive = data.published && !isLive(data); year = Number(data.happened_on.slice(0, 4)); render();
         toast(published ? "¡Publicada!" : "Borrador guardado");
       } catch (e) {
         // si falló, no dejar fotos sueltas: se vuelven a subir en el próximo intento
@@ -203,6 +213,11 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
     const { error } = await sb.from("news").update({ published: true }).eq("id", n.id);
     if (error) return fail(error, "No se pudo publicar");
     await load(); render(); toast("¡Publicada!");
+  }
+  async function again(n) {
+    const { error } = await sb.from("news").update({ published_at: new Date().toISOString() }).eq("id", n.id);
+    if (error) return fail(error, "No se pudo volver a mostrar");
+    archive = false; await load(); render(); toast("Se ve una semana más");
   }
   async function remove(n) {
     if (!await confirmModal("Borrar noticia", `Se borra "${n.title}" con sus fotos. No se puede deshacer.`, "Borrar", true)) return;

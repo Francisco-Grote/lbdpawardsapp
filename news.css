@@ -43,3 +43,4 @@
 .nw-prow .lr-t b { white-space: normal; }
 .nw-prow .end { font-size: 14px; font-weight: 700; color: var(--accent); }
 .bp-champs { display: flex; justify-content: center; gap: 10px; }
+.nw-note { margin: -6px 0 12px; }

@@ -1,10 +1,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612221030";
-import { createFutTenis } from "./futtenis.js?v=202612221030";
-import { createNews } from "./news.js?v=202612221030";
-import { createPush } from "./push.js?v=202612221030";
-import { createQuiz } from "./quiz.js?v=202612221030";
+import { createAwards } from "./awards.js?v=202612221115";
+import { createFutTenis } from "./futtenis.js?v=202612221115";
+import { createNews } from "./news.js?v=202612221115";
+import { createPush } from "./push.js?v=202612221115";
+import { createQuiz } from "./quiz.js?v=202612221115";
 
 const $app = document.getElementById("app");
 
@@ -864,7 +864,7 @@ function viewHoy() {
   if (bpOpen()) secs.push(["beerpong", "Beer pong"]);
   if (quiz.unlocked()) secs.push(["quiz", "Quiz"]);
   return [
-    S.hoySec === "news" ? pageHead("LBDP News", "Todo lo que pasó en el año") : pageHead("LBDP Day", "Sábado 19/12 · Sede: Italia"),
+    S.hoySec === "news" ? pageHead("LBDP News", "Lo que pasó esta semana") : pageHead("LBDP Day", "Sábado 19/12 · Sede: Italia"),
     secs.length < 2 ? null : h("div", { class: "seg days" }, secs.map(([k, l]) =>
       h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l))),
     S.hoySec === "news" ? news.view() : S.hoySec === "quiz" ? quiz.view() : S.hoySec === "futtenis" ? ft.view() : viewBeerPong(),
