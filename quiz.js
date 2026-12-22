@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // LBDP QUIZ: preguntas en vivo por tiempo, con puntaje y tablero.
-//  - view():   lo que ve cada uno en el celular (LBDP Day → Quiz)
+//  - view():   lo que ve cada uno en el celular (News → Quiz)
 //  - screen(): pantalla para proyectar (index.html?pantalla=quiz)
 //  - admin():  desbloquear, cargar preguntas y reiniciar (Admin → Quiz)
 // El estado sale siempre de quiz_state() en la base: si está oculto devuelve null
@@ -91,7 +91,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
   const join = () => call("quiz_join", {}, "No pude sumarte");
   async function setUnlocked(v) {
     const ok = v
-      ? await confirmModal("Desbloquear el quiz", "Les aparece a todos en LBDP Day → Quiz. Arranca de cero: se borran los puntos del ensayo.", "Desbloquear")
+      ? await confirmModal("Desbloquear el quiz", "Les aparece a todos en News → Quiz. Arranca de cero: se borran los puntos del ensayo.", "Desbloquear")
       : await confirmModal("Ocultar el quiz", "Deja de verse para todos. Cuando lo desbloquees de nuevo, arranca de cero.", "Ocultar", true);
     if (ok && await call("quiz_host", { p_action: v ? "unlock" : "lock" }, "No se pudo cambiar")) toast(v ? "Quiz desbloqueado" : "Quiz oculto");
     render();
@@ -261,7 +261,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       h("div", { class: "t-in" },
         h("h1", null, "LBDP Quiz"),
         h("div", { class: "t-qr" }, h("img", { src: "quiz-qr.svg", alt: "QR para abrir la app" }),
-          h("div", null, h("p", null, "Escaneá o entrá a"), h("b", null, APP_URL.split("/")[0], h("br"), "/" + APP_URL.split("/")[1]), h("p", null, "LBDP Day → Quiz → Entrar a jugar")))),
+          h("div", null, h("p", null, "Escaneá o entrá a"), h("b", null, APP_URL.split("/")[0], h("br"), "/" + APP_URL.split("/")[1]), h("p", null, "News → Quiz → Entrar a jugar")))),
       h("div", { class: "t-who" },
         h("h2", null, Q.board.length ? `${Q.board.length} adentro` : "Esperando jugadores"),
         Q.board.length ? null : walker("t-walk"),
@@ -391,7 +391,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
     return [
       h("div", { class: "card stack" },
         h("div", { class: "row" },
-          h("div", null, h("b", null, Q?.unlocked ? "Visible para todos" : "Oculto"), h("div", { class: "muted small" }, Q?.unlocked ? "Lo ven en LBDP Day → Quiz." : "Solo lo ves vos. Podés ensayarlo igual.")),
+          h("div", null, h("b", null, Q?.unlocked ? "Visible para todos" : "Oculto"), h("div", { class: "muted small" }, Q?.unlocked ? "Lo ven en News → Quiz." : "Solo lo ves vos. Podés ensayarlo igual.")),
           toggle(!!Q?.unlocked, setUnlocked)),
         h("button", { class: "btn block", onclick: openScreen }, "Abrir pantalla para proyectar"),
         h("button", { class: "btn ghost block", onclick: reset }, "Reiniciar puntos")),

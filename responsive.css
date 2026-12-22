@@ -32,7 +32,7 @@ button:disabled { cursor: default; }
   .card.two > * { break-inside: avoid; }
   .card.two > .row { margin: 0; padding: 7px 0; }
   .nom-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .narrow, .qz > *, main:has(.prof-top) > *, .lv-board, .finish, .timeline { max-width: 680px; margin-left: auto; margin-right: auto; }
+  .narrow, .qz > *, main:has(.prof-top) > *, .lv-board, .finish { max-width: 680px; margin-left: auto; margin-right: auto; }
   .qz > .qz-play, .qz > .qz-late { width: 100%; }
   .qz-opts { grid-template-columns: 1fr 1fr; }
   .qz-opt { min-height: 92px; }
@@ -42,7 +42,6 @@ button:disabled { cursor: default; }
   .dd-row { grid-template-columns: repeat(2, minmax(0, 260px)); }
   .lv-head { max-width: 680px; margin-left: auto; margin-right: auto; }
   .savebar .btn { max-width: 420px; }
-  .tl-item { padding: 18px 22px; }
   .login form { max-width: 380px; }
   /* Ventanas emergentes centradas en vez de pegadas abajo */
   .modal-bg { align-items: center; padding: 24px; }
@@ -71,8 +70,7 @@ button:disabled { cursor: default; }
   nav.tabs button .ic { padding: 0; background: none !important; }
   nav.tabs button.on { background: var(--tint); }
 
-  .narrow, .qz > *, main:has(.prof-top) > *, .lv-board, .finish, .timeline, .lv-head { max-width: 760px; }
-  .timeline { max-width: none; grid-template-columns: 1fr 1fr; }
+  .narrow, .qz > *, main:has(.prof-top) > *, .lv-board, .finish, .lv-head { max-width: 760px; }
   .nom-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
   .nom { padding: 14px 4px; }
   .savebar { position: sticky; left: auto; right: auto; bottom: 24px; padding: 8px 0 0; }

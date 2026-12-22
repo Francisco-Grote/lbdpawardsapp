@@ -327,15 +327,7 @@ main.masked .secret { filter: blur(7px); user-select: none; }
 .list-row .end { color: var(--muted2); }
 .list-row.danger, .list-row.danger .i { color: var(--bad); }
 
-/* ---------- Agenda ---------- */
-.timeline { display: grid; gap: 10px; }
-.tl-item { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 15px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
-.tl-item.past { opacity: .5; }
-.tl-item.now { border-color: var(--ok); background: linear-gradient(145deg, var(--ok-bg), transparent), var(--card); }
-.tl-item.next { border-color: var(--tint-line); }
-.tl-time b { display: block; font-family: var(--display); font-size: 28px; color: var(--accent); line-height: 1; font-weight: 400; }
-.tl-time span { font-size: 12px; color: var(--muted); }
-.tl-title { font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* ---------- Etiquetas ---------- */
 .pill { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .5px; padding: 4px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; }
 .pill.live, .pill.live-pill { background: var(--ok-bg); color: var(--ok-text); }
 .pill.done { background: var(--tint); color: var(--accent); }

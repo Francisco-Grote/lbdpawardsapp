@@ -1,0 +1,46 @@
+-- LBDP NEWS: noticias del grupo, guardadas por año. Publica el admin; las leen todos los que tienen cuenta.
+create table if not exists public.news (
+  id           int generated always as identity primary key,
+  title        text not null check (length(trim(title)) between 1 and 120),
+  body         text check (length(body) <= 4000),
+  happened_on  date not null default (now() at time zone 'America/Argentina/Buenos_Aires')::date,
+  photos       text[] not null default '{}' check (cardinality(photos) <= 10),  -- rutas en el bucket "news"
+  published    boolean not null default false,                                   -- false = borrador (solo admin)
+  created_at   timestamptz not null default now()
+);
+create index if not exists news_happened_idx on public.news (happened_on desc, id desc);
+
+alter table public.news enable row level security;
+revoke all on public.news from anon;
+grant select, insert, update, delete on public.news to authenticated;
+drop policy if exists news_read on public.news;
+create policy news_read on public.news for select to authenticated
+  using ((published and public.has_profile()) or public.is_admin());
+drop policy if exists news_admin_insert on public.news;
+create policy news_admin_insert on public.news for insert to authenticated with check (public.is_admin());
+drop policy if exists news_admin_update on public.news;
+create policy news_admin_update on public.news for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists news_admin_delete on public.news;
+create policy news_admin_delete on public.news for delete to authenticated using (public.is_admin());
+
+-- Fotos: bucket PRIVADO (se ven con links firmados que vencen)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('news', 'news', false, 5242880, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists news_photos_read on storage.objects;
+create policy news_photos_read on storage.objects for select to authenticated
+  using (bucket_id = 'news' and (public.is_admin() or (public.has_profile()
+    and exists (select 1 from public.news n where n.published and storage.objects.name = any (n.photos)))));
+drop policy if exists news_photos_insert on storage.objects;
+create policy news_photos_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'news' and public.is_admin());
+drop policy if exists news_photos_delete on storage.objects;
+create policy news_photos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'news' and public.is_admin());
+
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'news') then
+    alter publication supabase_realtime add table public.news;
+  end if;
+end $$;

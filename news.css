@@ -1,0 +1,32 @@
+/* ---------- LBDP News ---------- */
+.nw-new { margin-bottom: 16px; }
+.nw { background: var(--card); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; margin-bottom: 14px; box-shadow: var(--shadow); scroll-margin-top: 90px; min-width: 0; }
+.nw-media { position: relative; background: var(--card2); }
+.nw-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.nw-strip::-webkit-scrollbar { display: none; }
+.nw-ph { flex: 0 0 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; background: none; scroll-snap-align: start; scroll-snap-stop: always; }
+.nw-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nw-ph:focus-visible { outline-offset: -4px; }
+.nw-count { position: absolute; right: 12px; top: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(2, 6, 16, .65); color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; }
+.nw-body { padding: 16px 18px 18px; }
+.nw-date { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.nw h4 { margin: 4px 0 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.nw p { margin: 8px 0 0; color: var(--text2); white-space: pre-line; overflow-wrap: anywhere; }
+.nw-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.nw-actions .btn { margin-right: auto; }
+
+.nw-form > .input, .nw-form > .nw-pick { margin-bottom: 12px; }
+.nw-form textarea.input { resize: vertical; }
+.nw-form .actions + .btn, .nw-share .btn + .btn { margin-top: 10px; }
+.nw-share a.btn { text-decoration: none; text-align: center; }
+.nw-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.nw-thumb { position: relative; aspect-ratio: 1; }
+.nw-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; }
+.nw-thumb button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(2, 6, 16, .7); color: #fff; font-size: 18px; line-height: 1; padding: 0; }
+.nw-add { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed var(--tint-line); border-radius: 14px; background: var(--tint); color: var(--accent); font-size: 13px; font-weight: 700; }
+
+.nw-lb { position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 16, .95); }
+.nw-lb-strip { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
+.nw-lb-strip > div { flex: 0 0 100%; display: grid; place-items: center; scroll-snap-align: start; min-width: 0; min-height: 0; }
+.nw-lb-strip img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
+.nw-lb-x { position: absolute; top: calc(12px + var(--safe-t)); right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; font-size: 26px; line-height: 1; }
