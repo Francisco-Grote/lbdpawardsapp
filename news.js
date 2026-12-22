@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 const MAX_PHOTOS = 10, MAX_SIDE = 1600, URL_TTL = 6 * 3600;
 
-export function createNews({ h, sb, S, toast, fail, confirmModal, icon, dropdown, cols, render, loader }) {
+export function createNews({ h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) {
   let items = [], failed = false, loaded = false, year = null, target = null;
   const urls = new Map(); // ruta → { url, exp }
   const isAdmin = () => !!S.me?.is_admin;
@@ -53,12 +53,35 @@ export function createNews({ h, sb, S, toast, fail, confirmModal, icon, dropdown
       requestAnimationFrame(() => document.getElementById("news-" + id)?.scrollIntoView({ block: "start" }));
     }
     return [
-      isAdmin() ? h("button", { class: "btn block nw-new", onclick: () => compose() }, icon("camera"), "Subir noticia") : null,
+      birthdays(),
+      isAdmin() ? h("div", { class: "nw-top" },
+        h("button", { class: "btn", onclick: () => compose() }, icon("camera"), "Subir noticia"),
+        waLink("Avisar al grupo", `*LBDP NEWS* 🧨\n\nEntrá a la app para ver las noticias de esta semana 👇\n${location.origin}${location.pathname}?news`, "btn ghost")) : null,
       ys.length > 1 ? dropdown("Año", year, ys.map((y) => [y, String(y)]), (v) => { year = Number(v); render(); }) : null,
       failed ? h("div", { class: "empty" }, "No se pudieron cargar las noticias. ", h("button", { class: "btn ghost small", onclick: async () => { await load(); render(); } }, "Reintentar"))
         : list.length ? months.map(({ m, list }) => [h("h3", null, m), cols(list.map(card))])
         : h("div", { class: "empty" }, `Todavía no hay noticias de ${year}.`),
     ];
+  }
+
+  const waLink = (label, text, cls) => h("a", { class: cls, href: "https://wa.me/?text=" + encodeURIComponent(text), target: "_blank", rel: "noopener" }, label);
+
+  // ---------- Cumpleaños (members.birthday = "MM-DD") ----------
+  function birthdays() {
+    const now = today(), y = Number(now.slice(0, 4));
+    const next = S.members.filter((m) => m.active && m.birthday).map((m) => {
+      const d = `${y}-${m.birthday}` >= now ? `${y}-${m.birthday}` : `${y + 1}-${m.birthday}`;
+      return { m, d, days: Math.round((new Date(d) - new Date(now)) / 86400000) };
+    }).sort((a, b) => a.days - b.days);
+    if (!next.length) return null;
+    const group = next.filter((x) => x.d === next[0].d), days = next[0].days;
+    const names = joinNames(group.map((x) => x.m.name)), many = group.length > 1;
+    return h("div", { class: "nw-bday" + (days === 0 ? " today" : "") },
+      avatar(group[0].m.id, 44),
+      h("div", { class: "nw-bday-t" }, h("small", null, days === 0 ? "¡Feliz cumple!" : "Próximo cumpleaños"),
+        h("b", null, days === 0 ? `Hoy ${many ? "cumplen" : "cumple"} ${names}` : names),
+        days === 0 ? null : h("small", null, days === 1 ? "Mañana" : `${dayOf(next[0].d)} · faltan ${days} días`)),
+      days === 0 ? waLink("Saludar", `*LBDP NEWS* 🧨\n\n🎂 ¡Hoy ${many ? "cumplen" : "cumple"} años ${names}! ¡Feliz cumple!`, "btn small") : null);
   }
 
   function card(n) {
@@ -154,7 +177,6 @@ export function createNews({ h, sb, S, toast, fail, confirmModal, icon, dropdown
         await load();
         year = Number(data.happened_on.slice(0, 4)); render();
         toast(published ? "¡Publicada!" : "Borrador guardado");
-        if (published && !n?.published) shareSheet(data);
       } catch (e) {
         // si falló, no dejar fotos sueltas: se vuelven a subir en el próximo intento
         if (uploaded.length) sb.storage.from("news").remove(uploaded.map((p) => p.path)).catch(() => {});
@@ -178,7 +200,7 @@ export function createNews({ h, sb, S, toast, fail, confirmModal, icon, dropdown
   async function publish(n) {
     const { error } = await sb.from("news").update({ published: true }).eq("id", n.id);
     if (error) return fail(error, "No se pudo publicar");
-    await load(); render(); shareSheet({ ...n, published: true });
+    await load(); render(); toast("¡Publicada!");
   }
   async function remove(n) {
     if (!await confirmModal("Borrar noticia", `Se borra "${n.title}" con sus fotos. No se puede deshacer.`, "Borrar", true)) return;

@@ -1,5 +1,12 @@
 /* ---------- LBDP News ---------- */
-.nw-new { margin-bottom: 16px; }
+.nw-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.nw-top .btn { padding-left: 10px; padding-right: 10px; }
+.nw-top a, .nw-bday a { text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+.nw-bday { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+.nw-bday.today { border-color: var(--tint-line); background: linear-gradient(90deg, var(--tint), transparent), var(--card); }
+.nw-bday-t { flex: 1; min-width: 0; }
+.nw-bday-t small { display: block; font-size: 13px; color: var(--muted); }
+.nw-bday-t b { display: block; font-size: 16px; }
 .nw { background: var(--card); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; margin-bottom: 14px; box-shadow: var(--shadow); scroll-margin-top: 90px; min-width: 0; }
 .nw-media { position: relative; background: var(--card2); }
 .nw-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }

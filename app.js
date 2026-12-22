@@ -1,9 +1,9 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612220940";
-import { createFutTenis } from "./futtenis.js?v=202612220940";
-import { createNews } from "./news.js?v=202612220940";
-import { createQuiz } from "./quiz.js?v=202612220940";
+import { createAwards } from "./awards.js?v=202612220955";
+import { createFutTenis } from "./futtenis.js?v=202612220955";
+import { createNews } from "./news.js?v=202612220955";
+import { createQuiz } from "./quiz.js?v=202612220955";
 
 const $app = document.getElementById("app");
 
@@ -354,7 +354,7 @@ const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar
 const IS_AWARDS = PARAMS.get("pantalla") === "premios";
 const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) : null;
 const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: bpCanScore, editTeams: bpEditTeams, cols, year: 2026 }) : null;
-const news = sb ? createNews({ h, sb, S, toast, fail, confirmModal, icon, dropdown, cols, render, loader }) : null;
+const news = sb ? createNews({ h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);

@@ -44,3 +44,6 @@ do $$ begin
     alter publication supabase_realtime add table public.news;
   end if;
 end $$;
+
+-- Cumpleaños de cada uno ("MM-DD", sin año). Se avisan arriba de las noticias.
+alter table public.members add column if not exists birthday text check (birthday ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
