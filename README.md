@@ -7,6 +7,7 @@ App web para celular para votar los premios LBDP todos los años.
 - **Histórico**: ganadores por año, por premio (quién lo ganó más y quién nunca) y un ranking general.
 - **News** (LBDP News): noticias del grupo con fotos. Se ven 7 días desde que se publican y después pasan al archivo, que solo ve el admin. Las sube el admin (o deja borradores) y las manda al grupo de WhatsApp desde su celu. Arriba avisa los cumpleaños (`members.birthday`). Links: `?news`, `?news=ID`, `?news=nueva`.
 - **Torneos** (fútbol tenis y beer pong): aparecen en News mientras están abiertos (Admin → Ediciones): marcador en vivo, MVP, llave automática y grupos. Cerrados quedan solo para consultar en Histórico → Torneos.
+- **Gastos** (tipo Splitwise): grupos o viajes, gastos divididos en partes iguales, montos, porcentajes o partes, varias monedas, saldos simplificados y pagos. Cada grupo lo ven solo sus integrantes. `split.js`, `split-math.js`, `split.css`, `supabase/split.sql`.
 - **Quiz** (dentro de News, oculto hasta que el admin lo desbloquea): preguntas por tiempo desde el celular, con puntaje en cascada (1000, 950, 900… por orden de acierto), tablero y podio. La pantalla para proyectar es `?pantalla=quiz`.
 - **Resultados**: solo para los presentadores del año. Se ve todo en vivo o un premio por vez con un botón "Revelar".
 - **Entrega de premios** (`?pantalla=premios`, solo presentadores): para proyectar; un premio por vez, suspenso y foto gigante del ganador.

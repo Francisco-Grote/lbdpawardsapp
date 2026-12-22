@@ -1,10 +1,11 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612221115";
-import { createFutTenis } from "./futtenis.js?v=202612221115";
-import { createNews } from "./news.js?v=202612221115";
-import { createPush } from "./push.js?v=202612221115";
-import { createQuiz } from "./quiz.js?v=202612221115";
+import { createAwards } from "./awards.js?v=202612221200";
+import { createFutTenis } from "./futtenis.js?v=202612221200";
+import { createNews } from "./news.js?v=202612221200";
+import { createPush } from "./push.js?v=202612221200";
+import { createSplit } from "./split.js?v=202612221200";
+import { createQuiz } from "./quiz.js?v=202612221200";
 
 const $app = document.getElementById("app");
 
@@ -117,6 +118,7 @@ const fmtDate = (iso) => new Date(iso).toLocaleString("es-AR", { weekday: "short
 const ICONS = {
   news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
+  wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/><path d="M22 12h-5a2 2 0 0 0 0 4h5z"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   vote: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -279,7 +281,7 @@ async function loadMyVotes(year, force = false) {
   S.votesLoadedFor = year;
 }
 
-let rtTimer, rtChannel;
+let rtTimer, splitTimer, rtChannel;
 function subscribeRealtime() {
   if (rtChannel) sb.removeChannel(rtChannel);
   const ch = (rtChannel = sb.channel("lbdp-public"));
@@ -294,6 +296,10 @@ function subscribeRealtime() {
   ch.on("postgres_changes", { event: "*", schema: "public", table: "news" }, async () => {
     await news.load();
     if (S.tab === "hoy" && S.hoySec === "news") render();
+  });
+  for (const table of ["split_groups", "split_expenses"]) ch.on("postgres_changes", { event: "*", schema: "public", table }, () => {
+    clearTimeout(splitTimer);
+    splitTimer = setTimeout(async () => { await split.load(); if (S.tab === "gastos") render(); }, 300);
   });
   ch.subscribe();
 }
@@ -321,7 +327,7 @@ async function boot() {
 
 async function start() {
   stopResultsPolling();
-  if (!S.session) return renderLogin();
+  if (!S.session) { split.reset(); return renderLogin(); }
   const splash = (...kids) => $app.replaceChildren(h("div", { class: "splash" }, kids));
   if (!$app.querySelector(".splash .walker")) splash(loader("Cargando…"));
   try {
@@ -341,7 +347,7 @@ async function start() {
   S.resYear = S.resYear ?? [...S.presenterYears].sort((a, b) => b - a)[0] ?? null;
   S.adminYear = S.adminYear ?? ys[0];
   subscribeRealtime();
-  await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes(), quiz.start(), news.load()]);
+  await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes(), quiz.start(), news.load(), split.load()]);
   if (PARAMS.has("quiz") && !S.tabPicked && quiz.unlocked()) { S.tab = "hoy"; S.hoySec = "quiz"; }
   const toNews = PARAMS.has("news") && !S.tabPicked;
   if (toNews) { S.tab = "hoy"; S.hoySec = "news"; S.tabPicked = true; news.open(PARAMS.get("news")); }
@@ -359,6 +365,7 @@ const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey
 const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: (y) => !!edition(y)?.ft_open && isScorer(y), editTeams: bpEditTeams, cols, year: 2026 }) : null;
 const push = sb ? createPush({ h, sb, S, toast, fail, confirmModal, icon, render, onOpen: async () => { if (!S.me) return; await news.load(); S.hoySec = "news"; setTab("hoy"); } }) : null;
 const news = sb ? createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) : null;
+const split = sb ? createSplit({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, byName, pageHead: (...a) => pageHead(...a), dropdown, render, loader }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
@@ -447,7 +454,10 @@ async function renderClaim() {
 // Layout
 // ---------------------------------------------------------------------------
 function tabsList() {
-  const t = [["hoy", "news", "News"], ["votar", "vote", "Votar"], ["misvotos", "user", "Mis votos"], ["historico", "trophy", "Histórico"]];
+  const t = [["hoy", "news", "News"], ["gastos", "wallet", "Gastos"]];
+  // Votar aparece cuando hay una edición sin resultados publicados; el resto del año no ocupa lugar
+  if (S.editions.some((e) => !e.results_published)) t.push(["votar", "vote", "Votar"]);
+  t.push(["misvotos", "user", "Mis votos"], ["historico", "trophy", "Histórico"]);
   if (S.presenterYears.size) t.push(["resultados", "chart", "Resultados"]);
   if (S.me?.is_admin) t.push(["admin", "settings", "Admin"]);
   return t;
@@ -469,8 +479,8 @@ function render() {
   document.body.classList.toggle("tv", tv || aw);
   if (tv) { $app.replaceChildren(quiz.screen()); return; }
   if (aw) { const el = awards.screen(); if (!el.isConnected) $app.replaceChildren(el); return; }
-  if (S.tab !== "perfil" && !tabsList().some(([k]) => k === S.tab)) S.tab = "votar";
-  const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, resultados: viewResultados, admin: viewAdmin, perfil: viewPerfil }[S.tab]();
+  if (S.tab !== "perfil" && !tabsList().some(([k]) => k === S.tab)) S.tab = tabsList()[0][0];
+  const view = { votar: viewVotar, misvotos: viewMisVotos, historico: viewHistorico, hoy: viewHoy, gastos: split.view, resultados: viewResultados, admin: viewAdmin, perfil: viewPerfil }[S.tab]();
   const light = resolvedTheme() === "light";
   const header = h("header", { class: "top" },
     h("div", { class: "brand" }, walker("logo-run"), h("div", { style: "min-width:0" }, h("div", { class: "brand-t" }, "LBDP AWARDS"), h("small", null, "@" + S.me.username))),
@@ -503,7 +513,7 @@ function viewPerfil() {
     icon(ic), h("span", { class: "lr-t" }, h("small", null, label), h("b", null, value)), h("span", { class: "end" }, icon("pencil", 18)));
   return [
     h("div", { class: "row", style: "justify-content:flex-start;gap:12px;margin-bottom:6px" },
-      h("button", { class: "icon-btn", "aria-label": "Volver", onclick: () => setTab(S.prevTab || "votar") }, icon("back")),
+      h("button", { class: "icon-btn", "aria-label": "Volver", onclick: () => setTab(S.prevTab || "hoy") }, icon("back")),
       h("h2", { class: "title", style: "margin:0" }, "Mi perfil")),
     h("div", { class: "prof-top" },
       h("div", { class: "prof-ring" }, avatar(S.me.member_id, 136),

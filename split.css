@@ -1,0 +1,27 @@
+/* ---------- Gastos ---------- */
+.sp-pos { color: var(--ok-text); } .sp-neg { color: var(--bad); }
+.sp-total { text-align: center; }
+.sp-bal { display: flex; flex-direction: column; font-size: 14px; font-weight: 600; }
+.sp-bal.big { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.sp-group { display: flex; align-items: center; gap: 14px; }
+.sp-group > .i { color: var(--muted2); }
+.sp-gi { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: var(--tint); color: var(--accent); flex: none; }
+.sp-gt { flex: 1; min-width: 0; } .sp-gt > b { display: block; font-size: 17px; overflow-wrap: anywhere; } .sp-gt > small { color: var(--muted); font-size: 13px; }
+.sp-head { margin-bottom: 14px; } .sp-head h2.title { flex: 1; margin: 0; font-size: 38px; overflow-wrap: anywhere; min-width: 0; }
+.sp-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; } .sp-acts .btn { padding-left: 8px; padding-right: 8px; }
+.sp-exp { gap: 12px; } .sp-day { width: 44px; flex: none; font-size: 13px; color: var(--muted); }
+.list-row .lr-t { min-width: 0; }
+.sp-exp .lr-t b, .sp-tr .lr-t b { white-space: normal; }
+.sp-net { text-align: right; font-weight: 700; font-size: 15px; white-space: nowrap; } .sp-net small { display: block; font-size: 12px; font-weight: 500; }
+.sp-tr .lr-t .sp-amt { font-size: 15px; font-weight: 700; color: var(--text2); }
+.sp-wa { text-decoration: none; text-align: center; }
+.sp-r { padding: 5px 0; font-weight: 600; } .sp-who { display: flex; align-items: center; gap: 10px; }
+.sp-t3 { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 7px 0; font-size: 14px; } .sp-t3 > :not(:first-child) { text-align: right; }
+.sp-f { display: block; margin-bottom: 12px; min-width: 0; } .sp-f > span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.sp-form .input { min-width: 0; width: 100%; } .sp-form .seg { margin-bottom: 8px; }
+.sp-2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; } .sp-2.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sp-p { display: flex; align-items: center; gap: 12px; padding: 7px 2px; border-bottom: 1px solid var(--line); min-height: 52px; }
+.sp-pn { flex: 1; font-weight: 600; min-width: 0; } .sp-pn small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+.sp-p input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--g2); } .sp-p .input { width: 112px; text-align: right; padding: 9px 12px; }
+.modal .sp-info { margin: 10px 0 4px; text-align: center; font-weight: 700; color: var(--ok-text); } .modal .sp-info.bad { color: var(--bad); }
+.sp-del { margin-top: 10px; color: var(--bad); } .modal .sp-by { margin: 12px 0 0; text-align: center; }
