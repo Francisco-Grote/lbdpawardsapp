@@ -1,9 +1,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612220955";
-import { createFutTenis } from "./futtenis.js?v=202612220955";
-import { createNews } from "./news.js?v=202612220955";
-import { createQuiz } from "./quiz.js?v=202612220955";
+import { createAwards } from "./awards.js?v=202612221010";
+import { createFutTenis } from "./futtenis.js?v=202612221010";
+import { createNews } from "./news.js?v=202612221010";
+import { createPush } from "./push.js?v=202612221010";
+import { createQuiz } from "./quiz.js?v=202612221010";
 
 const $app = document.getElementById("app");
 
@@ -115,6 +116,7 @@ const fmtDate = (iso) => new Date(iso).toLocaleString("es-AR", { weekday: "short
 // Íconos estilo Lucide. Marcado fijo escrito acá (nunca datos de usuarios).
 const ICONS = {
   news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   vote: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -344,6 +346,7 @@ async function start() {
   const toNews = PARAMS.has("news") && !S.tabPicked;
   if (toNews) { S.tab = "hoy"; S.hoySec = "news"; S.tabPicked = true; news.open(PARAMS.get("news")); }
   render();
+  push.start();
 }
 
 // Quiz en vivo (quiz.js). ?pantalla=quiz = pantalla para proyectar; ?quiz = entra directo a jugar (QR).
@@ -354,7 +357,8 @@ const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar
 const IS_AWARDS = PARAMS.get("pantalla") === "premios";
 const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) : null;
 const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: bpCanScore, editTeams: bpEditTeams, cols, year: 2026 }) : null;
-const news = sb ? createNews({ h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) : null;
+const push = sb ? createPush({ h, sb, S, toast, fail, confirmModal, icon, render, onOpen: async () => { if (!S.me) return; await news.load(); S.hoySec = "news"; setTab("hoy"); } }) : null;
+const news = sb ? createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 
 const pageHead = (title, sub) => h("div", { class: "page-head" }, h("h2", { class: "title" }, title), sub ? h("p", { class: "sub" }, sub) : null);
@@ -518,13 +522,14 @@ function viewPerfil() {
         if (v == null) return;
         updateProfile({ p_bio: v }, "Info actualizada");
       })),
+    push.row(),
     h("h3", null, "Apariencia"),
     h("div", { class: "seg" }, [["dark", "Oscuro"], ["light", "Claro"], ["auto", "Automático"]].map(([k, l]) =>
       h("button", { class: pref === k ? "on" : "", onclick: () => setTheme(k) }, l))),
     h("div", { class: "list" },
       h("button", { class: "list-row", onclick: passwordSheet }, icon("lock"), h("span", { class: "lr-t" }, h("b", null, "Cambiar contraseña"))),
       h("button", { class: "list-row danger", onclick: async () => {
-        if (await confirmModal("Cerrar sesión", "Vas a tener que entrar de nuevo con tu usuario y contraseña.", "Cerrar sesión", true)) sb.auth.signOut();
+        if (await confirmModal("Cerrar sesión", "Vas a tener que entrar de nuevo con tu usuario y contraseña.", "Cerrar sesión", true)) { await push.forget(); sb.auth.signOut(); }
       } }, icon("logout"), h("span", { class: "lr-t" }, h("b", null, "Cerrar sesión")))),
   ];
 }

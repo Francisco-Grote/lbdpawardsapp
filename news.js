@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 const MAX_PHOTOS = 10, MAX_SIDE = 1600, URL_TTL = 6 * 3600;
 
-export function createNews({ h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) {
+export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) {
   let items = [], failed = false, loaded = false, year = null, target = null;
   const urls = new Map(); // ruta → { url, exp }
   const isAdmin = () => !!S.me?.is_admin;
@@ -53,10 +53,12 @@ export function createNews({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
       requestAnimationFrame(() => document.getElementById("news-" + id)?.scrollIntoView({ block: "start" }));
     }
     return [
+      push.card(),
       birthdays(),
       isAdmin() ? h("div", { class: "nw-top" },
         h("button", { class: "btn", onclick: () => compose() }, icon("camera"), "Subir noticia"),
-        waLink("Avisar al grupo", `*LBDP NEWS* 🧨\n\nEntrá a la app para ver las noticias de esta semana 👇\n${location.origin}${location.pathname}?news`, "btn ghost")) : null,
+        h("button", { class: "btn ghost", onclick: push.notifyAll }, icon("bell"), "Avisar a todos"),
+        waLink("Avisar por WhatsApp", `*LBDP NEWS* 🧨\n\nEntrá a la app para ver las noticias de esta semana 👇\n${location.origin}${location.pathname}?news`, "nw-wa")) : null,
       ys.length > 1 ? dropdown("Año", year, ys.map((y) => [y, String(y)]), (v) => { year = Number(v); render(); }) : null,
       failed ? h("div", { class: "empty" }, "No se pudieron cargar las noticias. ", h("button", { class: "btn ghost small", onclick: async () => { await load(); render(); } }, "Reintentar"))
         : list.length ? months.map(({ m, list }) => [h("h3", null, m), cols(list.map(card))])
