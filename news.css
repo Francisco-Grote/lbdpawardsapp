@@ -26,11 +26,11 @@
 .nw-form textarea.input { resize: vertical; }
 .nw-form .actions + .btn, .nw-share .btn + .btn { margin-top: 10px; }
 .nw-share a.btn { text-decoration: none; text-align: center; }
-.nw-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.nw-thumb { position: relative; aspect-ratio: 1; }
+.nw-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nw-thumb { position: relative; aspect-ratio: 1; min-width: 0; }
 .nw-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; }
 .nw-thumb button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(2, 6, 16, .7); color: #fff; font-size: 18px; line-height: 1; padding: 0; }
-.nw-add { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed var(--tint-line); border-radius: 14px; background: var(--tint); color: var(--accent); font-size: 13px; font-weight: 700; }
+.nw-add { aspect-ratio: 1; min-width: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed var(--tint-line); border-radius: 14px; background: var(--tint); color: var(--accent); font-size: 13px; font-weight: 700; }
 
 .nw-lb { position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 16, .95); }
 .nw-lb-strip { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
@@ -42,3 +42,4 @@
 .nw-x { border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; width: 36px; height: 36px; margin-right: -8px; padding: 0; }
 .nw-prow .lr-t b { white-space: normal; }
 .nw-prow .end { font-size: 14px; font-weight: 700; color: var(--accent); }
+.bp-champs { display: flex; justify-content: center; gap: 10px; }

@@ -391,7 +391,7 @@ export function createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar, 
     return [
       h("div", { class: "card stack" },
         h("div", { class: "row" },
-          h("div", null, h("b", null, Q?.unlocked ? "Visible para todos" : "Oculto"), h("div", { class: "muted small" }, Q?.unlocked ? "Lo ven en News → Quiz." : "Solo lo ves vos. Podés ensayarlo igual.")),
+          h("div", null, h("b", null, Q?.unlocked ? "Visible para todos" : "Oculto"), h("div", { class: "muted small" }, Q?.unlocked ? "Lo ven en News → Quiz." : "No lo ve nadie. Al desbloquearlo aparece en News.")),
           toggle(!!Q?.unlocked, setUnlocked)),
         h("button", { class: "btn block", onclick: openScreen }, "Abrir pantalla para proyectar"),
         h("button", { class: "btn ghost block", onclick: reset }, "Reiniciar puntos")),

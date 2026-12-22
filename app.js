@@ -1,10 +1,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612221010";
-import { createFutTenis } from "./futtenis.js?v=202612221010";
-import { createNews } from "./news.js?v=202612221010";
-import { createPush } from "./push.js?v=202612221010";
-import { createQuiz } from "./quiz.js?v=202612221010";
+import { createAwards } from "./awards.js?v=202612221030";
+import { createFutTenis } from "./futtenis.js?v=202612221030";
+import { createNews } from "./news.js?v=202612221030";
+import { createPush } from "./push.js?v=202612221030";
+import { createQuiz } from "./quiz.js?v=202612221030";
 
 const $app = document.getElementById("app");
 
@@ -342,7 +342,7 @@ async function start() {
   S.adminYear = S.adminYear ?? ys[0];
   subscribeRealtime();
   await Promise.all([loadMyVotes(S.voteYear), loadAllMyVotes(), quiz.start(), news.load()]);
-  if (PARAMS.has("quiz") && !S.tabPicked && quiz.visible()) { S.tab = "hoy"; S.hoySec = "quiz"; }
+  if (PARAMS.has("quiz") && !S.tabPicked && quiz.unlocked()) { S.tab = "hoy"; S.hoySec = "quiz"; }
   const toNews = PARAMS.has("news") && !S.tabPicked;
   if (toNews) { S.tab = "hoy"; S.hoySec = "news"; S.tabPicked = true; news.open(PARAMS.get("news")); }
   render();
@@ -356,7 +356,7 @@ const quiz = sb ? createQuiz({ h, sb, S, toast, fail, confirmModal, icon, avatar
 // ?pantalla=premios = entrega de premios para proyectar (solo presentadores)
 const IS_AWARDS = PARAMS.get("pantalla") === "premios";
 const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) : null;
-const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: bpCanScore, editTeams: bpEditTeams, cols, year: 2026 }) : null;
+const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: (y) => !!edition(y)?.ft_open && isScorer(y), editTeams: bpEditTeams, cols, year: 2026 }) : null;
 const push = sb ? createPush({ h, sb, S, toast, fail, confirmModal, icon, render, onOpen: async () => { if (!S.me) return; await news.load(); S.hoySec = "news"; setTab("hoy"); } }) : null;
 const news = sb ? createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
@@ -737,15 +737,18 @@ function viewMisVotos() {
 // ---------------------------------------------------------------------------
 // HISTÓRICO
 // ---------------------------------------------------------------------------
+const histTorneos = () => S.histTor === "bp" ? viewBeerPong() : ft.view();
+
 function viewHistorico() {
   return [
     pageHead("Histórico", "Todos los ganadores desde 2021."),
     h("div", { class: "dd-row" },
-      dropdown("Ver", S.hist, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking general"], ["recibidos", "Recibidos"]], (v) => { S.hist = v; render(); }),
+      dropdown("Ver", S.hist, [["anio", "Por año"], ["premio", "Por premio"], ["ranking", "Ranking general"], ["torneos", "Torneos"], ["recibidos", "Recibidos"]], (v) => { S.hist = v; render(); }),
       S.hist === "anio" ? yearChips(S.histYear, years(), (yy) => { S.histYear = yy; render(); })
+        : S.hist === "torneos" ? dropdown("Torneo", S.histTor || "ft", [["ft", "Fútbol tenis"], ["bp", "Beer pong"]], (v) => { S.histTor = v; render(); })
         : S.hist === "premio" ? dropdown("Premio", S.histCat, S.categories.slice().sort((a, b) => a.sort_order - b.sort_order).map((c) => [c.id, c.name]), (v) => { S.histCat = Number(v); render(); })
         : null),
-    { anio: histPorAnio, premio: histPorPremio, ranking: histRanking, recibidos: histRecibidos }[S.hist](),
+    { anio: histPorAnio, premio: histPorPremio, ranking: histRanking, torneos: histTorneos, recibidos: histRecibidos }[S.hist](),
   ];
 }
 
@@ -852,22 +855,19 @@ function histRanking() {
 // ---------------------------------------------------------------------------
 // El torneo lo habilita el admin (Admin → Ediciones). Mientras tanto solo lo ve él.
 const bpOpen = () => !!edition(S.bpYear)?.bp_open;
-const bpVisible = () => bpOpen() || !!S.me?.is_admin;
 
 function viewHoy() {
-  if ((S.hoySec === "quiz" && !quiz.visible()) || (S.hoySec === "beerpong" && !bpVisible()) || (S.hoySec === "futtenis" && !ft.visible())) S.hoySec = "news";
-  // [sección, nombre, oculta para el resto]
+  if ((S.hoySec === "quiz" && !quiz.unlocked()) || (S.hoySec === "beerpong" && !bpOpen()) || (S.hoySec === "futtenis" && !ft.open())) S.hoySec = "news";
+  // Los torneos y el quiz aparecen solo mientras están abiertos
   const secs = [["news", "Noticias"]];
-  if (ft.visible()) secs.push(["futtenis", "Fútbol tenis", !ft.open()]);
-  if (bpVisible()) secs.push(["beerpong", "Beer pong", !bpOpen()]);
-  if (quiz.visible()) secs.push(["quiz", "Quiz", !quiz.unlocked()]);
+  if (ft.open()) secs.push(["futtenis", "Fútbol tenis"]);
+  if (bpOpen()) secs.push(["beerpong", "Beer pong"]);
+  if (quiz.unlocked()) secs.push(["quiz", "Quiz"]);
   return [
     S.hoySec === "news" ? pageHead("LBDP News", "Todo lo que pasó en el año") : pageHead("LBDP Day", "Sábado 19/12 · Sede: Italia"),
-    secs.length < 2 ? null : h("div", { class: "seg days" }, secs.map(([k, l, hid]) =>
-      h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l, hid ? h("small", null, "oculto") : null))),
-    S.hoySec === "news" ? news.view() : S.hoySec === "quiz" ? quiz.view() : S.hoySec === "futtenis" ? ft.view() : [
-      bpOpen() ? null : h("div", { class: "banner pub" }, "Solo lo ves vos. Habilitalo para todos en Admin → Ediciones."),
-      viewBeerPong()],
+    secs.length < 2 ? null : h("div", { class: "seg days" }, secs.map(([k, l]) =>
+      h("button", { class: S.hoySec === k ? "on" : "", onclick: () => { S.hoySec = k; render(); } }, l))),
+    S.hoySec === "news" ? news.view() : S.hoySec === "quiz" ? quiz.view() : S.hoySec === "futtenis" ? ft.view() : viewBeerPong(),
   ];
 }
 
@@ -886,7 +886,9 @@ const bpTeamLabel = (ids) => {
 };
 const bpTeamName = (ids, label) => ids.length ? (bpTeamLabel(ids) || ids.map(mName).join(" / ")) : (label || "A definir");
 const isGroup = (m) => m.stage.startsWith("Grupo");
-function bpCanScore(y) {
+// Con el torneo cerrado (Admin → Ediciones) nadie edita: queda para consultar en Histórico → Torneos
+const bpCanScore = (y) => !!edition(y)?.bp_open && isScorer(y);
+function isScorer(y) {
   if (!S.me) return false;
   return S.me.is_admin || S.presenterYears.has(y) || S.bpScorers.some((s) => s.year === y && s.member_id === S.me.member_id);
 }
@@ -953,17 +955,27 @@ function viewBeerPong() {
   const can = bpCanScore(y);
   return [
     can ? h("p", { class: "muted small", style: "margin:-4px 0 10px" }, "Sos anotador: podés cargar vasos y marcar ganadores.") : null,
-    h("div", { class: "chips" }, [["vivo", "En vivo"], ["mvp", "MVP"], ["llaves", "Partidos"], ["grupos", "Grupos"]].map(([k, l]) =>
+    h("div", { class: "chips" }, [["vivo", bpOpen() ? "En vivo" : "Resultado"], ["mvp", "MVP"], ["llaves", "Partidos"], ["grupos", "Grupos"]].map(([k, l]) =>
       h("button", { class: "chip" + (S.bpSec === k ? " on" : ""), onclick: () => { S.bpSec = k; render(); } }, l))),
     { vivo: bpVivo, mvp: bpMvp, llaves: bpLlaves, grupos: bpGrupos }[S.bpSec](y, B, can),
   ];
+}
+
+function bpChampions(B) {
+  const f = B.ms.find((m) => m.stage === "Final");
+  const ids = f?.winner ? B.resolved.get(f.id)[f.winner] : [];
+  if (!ids.length) return h("div", { class: "empty" }, "Terminó el torneo. Mirá quién fue el MVP.");
+  const team = bpTeamName(ids), names = joinNames(ids.map(mName));
+  return h("div", { class: "card hero" }, h("div", { class: "bp-champs" }, ids.map((id) => avatar(id, 84, "grad"))),
+    h("div", { class: "muted small", style: "margin-top:12px" }, "Campeones de beer pong"),
+    h("div", { class: "hero-name" }, team), team === names ? null : h("div", { class: "muted" }, names));
 }
 
 function bpVivo(y, B, can) {
   if (!B.ms.length) return h("div", { class: "empty" }, "No hay torneo cargado.");
   const cur = bpLiveMatch(y, B);
   if (!cur) {
-    if (B.ms.every((m) => m.winner)) return h("div", { class: "empty" }, "Terminó el torneo. Mirá quién fue el MVP.");
+    if (B.ms.every((m) => m.winner)) return bpChampions(B);
     if (B.groupsDone && B.cfg.comodin_id && !B.cfg.partner_id) return [h("div", { class: "empty" }, "Terminaron los grupos."), bpPartnerCard(y, B, can)];
     return h("div", { class: "empty" }, "No hay ningún partido listo para jugar.");
   }
@@ -1125,7 +1137,7 @@ function bpLlaves(y, B, can) {
       h("div", { class: "mr-head" }, h("span", null, (m.starts_at || "") + " · " + m.stage), h("span", { class: "pill " + cls }, st)),
       h("div", { class: "mr-team" + (m.winner === "a" ? " won" : "") }, r.a.length === 1 ? avatar(r.a[0], 26) : null, h("span", { class: "n" }, bpTeamName(r.a, m.label_a)), h("b", null, bpReady(r) ? String(ca) : "")),
       h("div", { class: "mr-team" + (m.winner === "b" ? " won" : "") }, r.b.length === 1 ? avatar(r.b[0], 26) : null, h("span", { class: "n" }, bpTeamName(r.b, m.label_b)), h("b", null, bpReady(r) ? String(cb) : "")),
-      S.me?.is_admin && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); bpEditTeams(m, r); } }, "Editar equipos a mano") : null);
+      bpOpen() && S.me?.is_admin && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); bpEditTeams(m, r); } }, "Editar equipos a mano") : null);
   };
   return [
     h("h3", null, "Fase de grupos"),
@@ -1134,7 +1146,7 @@ function bpLlaves(y, B, can) {
     !B.groupsDone ? h("p", { class: "muted small" }, "Pasan los 2 primeros de cada grupo a cuartos. Cada cruce se arma solo cuando termina su grupo o el partido anterior.") : null,
     bpPartnerCard(y, B, can),
     cols(B.ms.filter((m) => !isGroup(m)).map(row)),
-    S.me?.is_admin ? bpScorersCard(y) : null,
+    bpOpen() && S.me?.is_admin ? bpScorersCard(y) : null,
   ];
 }
 
@@ -1458,11 +1470,11 @@ function adminEdiciones() {
             })),
           h("label", { class: "fld" }, "Cierre automático (opcional)", closes),
           y === 2026 ? h("div", { class: "row" },
-            h("div", null, "Torneo de fútbol tenis", h("div", { class: "muted small" }, e.ft_open ? "Lo ven todos en News." : "Oculto: solo lo ves vos.")),
-            toggle(e.ft_open, (v) => run(sb.from("editions").update({ ft_open: v }).eq("year", y), v ? "Fútbol tenis habilitado" : "Fútbol tenis oculto"))) : null,
+            h("div", null, "Torneo de fútbol tenis", h("div", { class: "muted small" }, e.ft_open ? "Lo ven todos en News." : "Cerrado: queda en Histórico → Torneos.")),
+            toggle(e.ft_open, (v) => run(sb.from("editions").update({ ft_open: v }).eq("year", y), v ? "Fútbol tenis habilitado" : "Fútbol tenis cerrado"))) : null,
           bpMatchesOf(y).length ? h("div", { class: "row" },
-            h("div", null, "Torneo de beer pong", h("div", { class: "muted small" }, e.bp_open ? "Lo ven todos en News." : "Oculto: solo lo ves vos.")),
-            toggle(e.bp_open, (v) => run(sb.from("editions").update({ bp_open: v }).eq("year", y), v ? "Beer pong habilitado" : "Beer pong oculto"))) : null));
+            h("div", null, "Torneo de beer pong", h("div", { class: "muted small" }, e.bp_open ? "Lo ven todos en News." : "Cerrado: queda en Histórico → Torneos.")),
+            toggle(e.bp_open, (v) => run(sb.from("editions").update({ bp_open: v }).eq("year", y), v ? "Beer pong habilitado" : "Beer pong cerrado"))) : null));
     })),
   ];
 }

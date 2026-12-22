@@ -77,9 +77,8 @@ export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avat
   function view() {
     const B = bracket(), can = canScore(year);
     return [
-      open() ? null : h("div", { class: "banner pub" }, "Solo lo ves vos. Habilitalo para todos en Admin → Ediciones."),
       can ? h("p", { class: "muted small", style: "margin:-4px 0 10px" }, "Sos anotador: podés cargar puntos y marcar ganadores.") : null,
-      h("div", { class: "chips" }, [["vivo", "En vivo"], ["partidos", "Partidos"], ["grupos", "Parejas y grupos"]].map(([k, l]) =>
+      h("div", { class: "chips" }, [["vivo", open() ? "En vivo" : "Resultado"], ["partidos", "Partidos"], ["grupos", "Parejas y grupos"]].map(([k, l]) =>
         h("button", { class: "chip" + (sec === k ? " on" : ""), onclick: () => { sec = k; render(); } }, l))),
       { vivo: vVivo, partidos: vPartidos, grupos: vGrupos }[sec](B, can),
     ];
@@ -116,7 +115,7 @@ export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avat
         h("button", { class: "icon-btn", "aria-label": "Partido siguiente", disabled: i >= matches.length - 1, onclick: () => go(1) }, icon("chev"))),
       pending ? partnerCard(B, can) : !ok ? h("div", { class: "banner closed" }, "Este cruce se arma solo cuando terminan los partidos anteriores.") : null,
       h("div", { class: "lv-board" }, team("a", r.a, m.label_a, m.score_a, m.score_b), team("b", r.b, m.label_b, m.score_b, m.score_a)),
-      h("p", { class: "muted small", style: "text-align:center" }, "A 11 puntos o 8 minutos."),
+      open() ? h("p", { class: "muted small", style: "text-align:center" }, "A 11 puntos o 8 minutos.") : null,
       can && ok && !m.winner ? h("div", { class: "finish" }, h("p", null, "Cuando termina"),
         h("div", { class: "actions" }, [["a", r.a, m.score_a > m.score_b], ["b", r.b, m.score_b > m.score_a]].map(([k, ids, win]) =>
           h("button", { class: "btn" + (win ? "" : " ghost"), onclick: () => finish(m, k, ids) }, "Ganó " + name(ids))))) : null,
@@ -172,7 +171,7 @@ export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avat
       return h("button", { class: "match-row", onclick: () => { viewId = m.id; sec = "vivo"; render(); window.scrollTo(0, 0); } },
         h("div", { class: "mr-head" }, h("span", null, (m.starts_at || "") + " · " + m.stage), h("span", { class: "pill " + cls }, st)),
         side("a", r.a, m.label_a, m.score_a), side("b", r.b, m.label_b, m.score_b),
-        isAdmin() && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); editTeams(m, r, updateMatch); } }, "Editar equipos a mano") : null);
+        open() && isAdmin() && !isGroup(m) ? h("span", { class: "mr-edit", onclick: (e) => { e.stopPropagation(); editTeams(m, r, updateMatch); } }, "Editar equipos a mano") : null);
     };
     return [h("h3", null, "Fase de grupos"), cols(matches.filter(isGroup).map(row)), h("h3", null, "Eliminación"), partnerCard(B, can), cols(matches.filter((m) => !isGroup(m)).map(row))];
   }
@@ -183,7 +182,7 @@ export function createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avat
         h("div", { class: "gt gt-head" }, h("span", null, "Pareja"), h("span", null, "PJ"), h("span", null, "PG"), h("span", null, "Dif.")),
         t.rows.map((r) => { const d = r.pf - r.pc; return h("div", { class: "gt ft-gt" },
           h("span", null, duo(r.ids, 32), h("span", { class: "ft-nm" }, h("b", null, name(r.ids)),
-            isAdmin() ? h("button", { class: "ft-link", onclick: () => editPair(r) }, "Cambiar pareja") : null)),
+            open() && isAdmin() ? h("button", { class: "ft-link", onclick: () => editPair(r) }, "Cambiar pareja") : null)),
           h("span", null, String(r.pj)), h("span", null, String(r.pg)), h("span", null, d > 0 ? "+" + d : String(d))); }))))),
       partnerCard(B, can),
       h("p", { class: "muted small" }, "PJ jugados · PG ganados · Dif. diferencia de puntos. Los dos primeros y el mejor segundo van directo a semis. El peor segundo juega el repechaje contra el comodín y su elegido."),
