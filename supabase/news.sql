@@ -1,4 +1,4 @@
--- LBDP NEWS: noticias del grupo, guardadas por año. Publica el admin; las leen todos los que tienen cuenta.
+-- LBDP NEWS: noticias del grupo, guardadas por año. Publican y leen todos los que tienen cuenta (ver "Publican todos" al final).
 create table if not exists public.news (
   id           int generated always as identity primary key,
   title        text not null check (length(trim(title)) between 1 and 120),
@@ -62,3 +62,58 @@ drop policy if exists news_read on public.news;
 create policy news_read on public.news for select to authenticated
   using ((published and published_at > now() - interval '7 days' and public.has_profile()) or public.is_admin());
 -- Las fotos siguen la misma regla: la política lee "news" con los permisos de cada uno.
+
+-- Publican todos (22/12): cada uno sube noticias y edita o borra las suyas mientras se ven; el admin, todas.
+create or replace function public.news_me() returns int language sql stable security definer set search_path = public as $$
+  select member_id from profiles where user_id = auth.uid();
+$$;
+revoke all on function public.news_me() from public, anon;
+grant execute on function public.news_me() to authenticated;
+
+alter table public.news add column if not exists author_id int references public.members(id) on delete set null;
+
+-- El autor lo pone la base, no la app. Y solo el admin puede estirar la semana de una noticia ya publicada.
+create or replace function public.news_stamp() returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is not null then
+    if tg_op = 'INSERT' then new.author_id := public.news_me(); else new.author_id := old.author_id; end if;
+    if tg_op = 'UPDATE' and not public.is_admin() then new.published_at := old.published_at; end if;
+  end if;
+  if new.published and (tg_op = 'INSERT' or not old.published or new.published_at is null) then new.published_at := now(); end if;
+  return new;
+end $$;
+
+drop policy if exists news_read on public.news;
+create policy news_read on public.news for select to authenticated
+  using ((published and published_at > now() - interval '7 days' and public.has_profile())
+    or (not published and author_id = public.news_me()) or public.is_admin());
+drop policy if exists news_admin_insert on public.news;
+drop policy if exists news_insert on public.news;
+create policy news_insert on public.news for insert to authenticated with check (author_id = public.news_me());
+drop policy if exists news_admin_update on public.news;
+drop policy if exists news_update on public.news;
+create policy news_update on public.news for update to authenticated
+  using (public.is_admin() or (author_id = public.news_me() and (not published or published_at > now() - interval '7 days')))
+  with check (public.is_admin() or author_id = public.news_me());
+drop policy if exists news_admin_delete on public.news;
+drop policy if exists news_delete on public.news;
+create policy news_delete on public.news for delete to authenticated
+  using (public.is_admin() or (author_id = public.news_me() and (not published or published_at > now() - interval '7 days')));
+
+-- Fotos: cada uno sube a su carpeta (member_id/…) y solo puede borrar las que no usa ninguna noticia, ni siquiera archivada.
+create or replace function public.news_photo_used(p_name text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from news where p_name = any (photos));
+$$;
+revoke all on function public.news_photo_used(text) from public, anon;
+grant execute on function public.news_photo_used(text) to authenticated;
+drop policy if exists news_photos_read on storage.objects;
+create policy news_photos_read on storage.objects for select to authenticated
+  using (bucket_id = 'news' and (public.is_admin() or (storage.foldername(name))[1] = public.news_me()::text
+    or (public.has_profile() and exists (select 1 from public.news n where n.published and storage.objects.name = any (n.photos)))));
+drop policy if exists news_photos_insert on storage.objects;
+create policy news_photos_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'news' and (storage.foldername(name))[1] = public.news_me()::text);
+drop policy if exists news_photos_delete on storage.objects;
+create policy news_photos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'news' and (public.is_admin()
+    or ((storage.foldername(name))[1] = public.news_me()::text and not public.news_photo_used(name))));

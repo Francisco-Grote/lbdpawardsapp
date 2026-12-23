@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
 // LBDP NEWS: noticias del grupo con fotos, que se ven una semana y después pasan al archivo del admin
-//  - Publica el admin (o deja borradores); las leen todos.
+//  - Publican todos (o dejan borradores, que ve solo su autor). Cada uno edita y borra las suyas; el admin, todas.
 //  - Las fotos van a un bucket privado y se muestran con links firmados.
-//  - WhatsApp: se comparte desde el celu del admin al grupo; la app no guarda teléfonos.
-//  - ?news abre las noticias, ?news=12 va a esa noticia, ?news=nueva abre el formulario (admin).
+//  - WhatsApp: se comparte desde el celu de cada uno al grupo; la app no guarda teléfonos.
+//  - ?news abre las noticias, ?news=12 va a esa noticia, ?news=nueva abre el formulario.
 // ---------------------------------------------------------------------------
 const MAX_PHOTOS = 10, MAX_SIDE = 1600, URL_TTL = 6 * 3600, LIVE_DAYS = 7; // LIVE_DAYS: el mismo plazo está en supabase/news.sql (news_read)
 
@@ -11,6 +11,8 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
   let items = [], failed = false, loaded = false, year = null, target = null, archive = false;
   const urls = new Map(); // ruta → { url, exp }
   const isAdmin = () => !!S.me?.is_admin;
+  const isMine = (n) => n.author_id != null && n.author_id === S.me?.member_id;
+  const canEdit = (n) => isAdmin() || isMine(n); // la misma regla está en supabase/news.sql
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
   const asDate = (d) => new Date(d + "T12:00:00");
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -44,7 +46,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
     const old = items.filter((n) => n.published && !isLive(n));
     if (target) { const t = items.find((n) => n.id === target); if (t) { archive = isAdmin() && old.includes(t); year = Number(t.happened_on.slice(0, 4)); } }
     if (!isAdmin()) archive = false;
-    const pool = archive ? old : items.filter((n) => isLive(n) || (!n.published && isAdmin()));
+    const pool = archive ? old : items.filter((n) => isLive(n) || (!n.published && (isMine(n) || (isAdmin() && n.author_id == null))));
     const ys = [...new Set(pool.map((n) => Number(n.happened_on.slice(0, 4))))].sort((a, b) => b - a);
     if (!ys.includes(year)) year = ys[0];
     const list = archive ? pool.filter((n) => n.happened_on.startsWith(String(year))) : pool;
@@ -61,10 +63,10 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
     return [
       push.card(),
       birthdays(),
-      isAdmin() ? h("div", { class: "nw-top" },
+      h("div", { class: "nw-top" },
         h("button", { class: "btn", onclick: () => compose() }, icon("camera"), "Subir noticia"),
-        h("button", { class: "btn ghost", onclick: push.notifyAll }, icon("bell"), "Avisar a todos"),
-        waLink("Avisar por WhatsApp", `*LBDP NEWS* 🧨\n\nEntrá a la app para ver las noticias de esta semana 👇\n${location.origin}${location.pathname}?news`, "nw-wa")) : null,
+        isAdmin() ? h("button", { class: "btn ghost", onclick: push.notifyAll }, icon("bell"), "Avisar a todos") : null,
+        isAdmin() ? waLink("Avisar por WhatsApp", `*LBDP NEWS* 🧨\n\nEntrá a la app para ver las noticias de esta semana 👇\n${location.origin}${location.pathname}?news`, "nw-wa") : null),
       isAdmin() ? h("div", { class: "seg" }, [[false, "Esta semana"], [true, `Archivo (${old.length})`]].map(([k, l]) =>
         h("button", { class: archive === k ? "on" : "", onclick: () => { archive = k; render(); } }, l))) : null,
       archive ? h("p", { class: "muted small nw-note" }, "Las que ya cumplieron una semana. Solo las ves vos.") : null,
@@ -96,6 +98,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
   }
 
   function card(n) {
+    const author = S.members.find((m) => m.id === n.author_id);
     const count = h("span", { class: "nw-count" }, `1/${n.photos.length}`);
     return h("article", { class: "nw", id: "news-" + n.id },
       n.photos.length ? h("div", { class: "nw-media" },
@@ -105,10 +108,11 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
         n.photos.length > 1 ? count : null) : null,
       h("div", { class: "nw-body" },
         h("div", { class: "nw-date" }, dayOf(n.happened_on), n.published ? null : h("span", { class: "pill tbd" }, "BORRADOR"),
-          isAdmin() && isLive(n) ? h("span", null, "· se ve hasta el " + endsAt(n).toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "numeric" })) : null),
+          canEdit(n) && isLive(n) ? h("span", null, "· se ve hasta el " + endsAt(n).toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "numeric" })) : null),
         h("h4", null, n.title),
         n.body ? h("p", null, n.body) : null,
-        isAdmin() ? h("div", { class: "nw-actions" },
+        author ? h("div", { class: "nw-by" }, avatar(author.id, 24), "Subida por " + (isMine(n) ? "vos" : author.name)) : null,
+        canEdit(n) ? h("div", { class: "nw-actions" },
           isLive(n) ? h("button", { class: "btn small", onclick: () => shareSheet(n) }, "Mandar por WhatsApp")
             : n.published ? h("button", { class: "btn ghost small", onclick: () => again(n) }, "Mostrar otra semana")
             : h("button", { class: "btn small", onclick: () => publish(n) }, "Publicar"),
@@ -174,7 +178,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
         toast("Guardando…", false, true);
         for (const p of photos) {
           if (p.path) continue;
-          const path = crypto.randomUUID() + ".jpg";
+          const path = `${S.me.member_id}/${crypto.randomUUID()}.jpg`; // cada uno sube a su carpeta
           const up = await sb.storage.from("news").upload(path, p.blob, { contentType: "image/jpeg", cacheControl: "31536000" });
           if (up.error) throw up.error;
           p.path = path; uploaded.push(p);
@@ -261,7 +265,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
   // Link directo (?news…): se usa una sola vez al entrar
   function open(param) {
     if (/^\d+$/.test(param)) target = Number(param);
-    else if (param === "nueva" && isAdmin()) compose();
+    else if (param === "nueva") compose();
   }
 
   return { load, view, open };

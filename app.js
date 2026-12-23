@@ -1,11 +1,11 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612221200";
-import { createFutTenis } from "./futtenis.js?v=202612221200";
-import { createNews } from "./news.js?v=202612221200";
-import { createPush } from "./push.js?v=202612221200";
-import { createSplit } from "./split.js?v=202612221200";
-import { createQuiz } from "./quiz.js?v=202612221200";
+import { createAwards } from "./awards.js?v=202612222310";
+import { createFutTenis } from "./futtenis.js?v=202612222310";
+import { createNews } from "./news.js?v=202612222310";
+import { createPush } from "./push.js?v=202612222310";
+import { createSplit } from "./split.js?v=202612222310";
+import { createQuiz } from "./quiz.js?v=202612222310";
 
 const $app = document.getElementById("app");
 

@@ -44,3 +44,5 @@
 .nw-prow .end { font-size: 14px; font-weight: 700; color: var(--accent); }
 .bp-champs { display: flex; justify-content: center; gap: 10px; }
 .nw-note { margin: -6px 0 12px; }
+.nw-top .btn:only-child { grid-column: 1 / -1; }
+.nw-by { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
