@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // LBDP NEWS: noticias del grupo con fotos, que se ven una semana y después pasan al archivo del admin
 //  - Publican todos (o dejan borradores, que ve solo su autor). Cada uno edita y borra las suyas; el admin, todas.
+//  - Cada noticia es una tarjeta chica que se abre al tocarla: texto completo, fotos y comentarios.
 //  - Las fotos van a un bucket privado y se muestran con links firmados.
 //  - WhatsApp: se comparte desde el celu de cada uno al grupo; la app no guarda teléfonos.
 //  - ?news abre las noticias, ?news=12 va a esa noticia, ?news=nueva abre el formulario.
@@ -8,7 +9,8 @@
 const MAX_PHOTOS = 10, MAX_SIDE = 1600, URL_TTL = 6 * 3600, LIVE_DAYS = 7; // LIVE_DAYS: el mismo plazo está en supabase/news.sql (news_read)
 
 export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) {
-  let items = [], failed = false, loaded = false, year = null, target = null, archive = false;
+  let items = [], failed = false, loaded = false, year = null, target = null, archive = false, openId = null;
+  const comments = new Map(), inputs = new Map(); // por noticia: comentarios bajados y campo para escribir (se reusa para no perder el texto)
   const urls = new Map(); // ruta → { url, exp }
   const isAdmin = () => !!S.me?.is_admin;
   const isMine = (n) => n.author_id != null && n.author_id === S.me?.member_id;
@@ -24,10 +26,10 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
   const linkTo = (n) => `${location.origin}${location.pathname}?news=${n.id}`;
 
   async function load() {
-    const { data, error } = await sb.from("news").select("*").order("happened_on", { ascending: false }).order("id", { ascending: false });
+    const { data, error } = await sb.from("news").select("*, news_comments(count)").order("happened_on", { ascending: false }).order("id", { ascending: false });
     loaded = true; failed = !!error;
     if (error) { console.error(error); return; }
-    items = data;
+    items = data.map(({ news_comments: c, ...n }) => ({ ...n, comments: c?.[0]?.count ?? 0 }));
     await sign(items.flatMap((n) => n.photos));
   }
   async function sign(paths) {
@@ -44,7 +46,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
   function view() {
     if (!loaded) return loader("Cargando noticias…");
     const old = items.filter((n) => n.published && !isLive(n));
-    if (target) { const t = items.find((n) => n.id === target); if (t) { archive = isAdmin() && old.includes(t); year = Number(t.happened_on.slice(0, 4)); } }
+    if (target) { const t = items.find((n) => n.id === target); if (t) { openId = t.id; loadComments(t.id); archive = isAdmin() && old.includes(t); year = Number(t.happened_on.slice(0, 4)); } }
     if (!isAdmin()) archive = false;
     const pool = archive ? old : items.filter((n) => isLive(n) || (!n.published && (isMine(n) || (isAdmin() && n.author_id == null))));
     const ys = [...new Set(pool.map((n) => Number(n.happened_on.slice(0, 4))))].sort((a, b) => b - a);
@@ -60,6 +62,9 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
       const id = target; target = null;
       requestAnimationFrame(() => document.getElementById("news-" + id)?.scrollIntoView({ block: "start" }));
     }
+    // Si justo está escribiendo un comentario, no perder el foco al redibujar
+    const foc = document.activeElement;
+    if ([...inputs.values()].includes(foc)) queueMicrotask(() => foc.isConnected && foc.focus({ preventScroll: true }));
     return [
       push.card(),
       birthdays(),
@@ -97,27 +102,119 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
       days === 0 ? waLink("Saludar", `*LBDP NEWS* 🧨\n\n🎂 ¡Hoy ${many ? "cumplen" : "cumple"} años ${names}! ¡Feliz cumple!`, "btn small") : null);
   }
 
+  const shortDay = (d) => asDate(d).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+  const countText = (n) => n.comments ? `${n.comments} comentario${n.comments === 1 ? "" : "s"}` : isLive(n) ? "Comentar" : "Sin comentarios";
+
+  function toggle(n) {
+    const top = () => document.getElementById("news-" + n.id)?.getBoundingClientRect().top ?? 0;
+    const before = top();
+    openId = openId === n.id ? null : n.id;
+    render();
+    window.scrollBy(0, top() - before); // la que tocaste queda en su lugar aunque se cierre otra
+    if (openId) { sign(n.photos); loadComments(n.id); }
+  }
+
   function card(n) {
-    const author = S.members.find((m) => m.id === n.author_id);
+    const isOpen = openId === n.id, author = S.members.find((m) => m.id === n.author_id);
+    const thumb = !isOpen && n.photos.length ? h("span", { class: "nw-mini" }, urlOf(n.photos[0]) ? h("img", { src: urlOf(n.photos[0]), alt: "", loading: "lazy" }) : null,
+      n.photos.length > 1 ? h("span", { class: "nw-count" }, "+" + (n.photos.length - 1)) : null) : null;
+    return h("article", { class: "nw" + (isOpen ? " open" : ""), id: "news-" + n.id },
+      h("button", { class: "nw-head", "aria-expanded": String(isOpen), onclick: () => toggle(n) },
+        author ? avatar(author.id, 40) : h("span", { class: "nw-noav" }, icon("news", 20)),
+        h("span", { class: "nw-main" },
+          h("span", { class: "nw-date" }, h("b", null, author ? author.name : "LBDP News"), " · " + shortDay(n.happened_on), n.published ? null : h("span", { class: "pill tbd" }, "BORRADOR")),
+          h("span", { class: "nw-title" }, n.title),
+          !isOpen && n.body ? h("span", { class: "nw-clip" }, n.body) : null,
+          !isOpen && n.published ? h("span", { class: "nw-cc" }, icon("chat", 16), h("span", { "data-cc": n.id }, countText(n))) : null),
+        thumb),
+      isOpen ? detail(n) : null);
+  }
+
+  function detail(n) {
     const count = h("span", { class: "nw-count" }, `1/${n.photos.length}`);
-    return h("article", { class: "nw", id: "news-" + n.id },
+    return h("div", { class: "nw-detail" },
+      n.body ? h("p", null, n.body) : null,
       n.photos.length ? h("div", { class: "nw-media" },
         h("div", { class: "nw-strip", onscroll: (e) => { count.textContent = `${Math.round(e.target.scrollLeft / e.target.clientWidth) + 1}/${n.photos.length}`; } },
           n.photos.map((p, i) => h("button", { class: "nw-ph", "aria-label": `Ver foto ${i + 1} de ${n.photos.length}`, onclick: () => lightbox(n, i) },
             urlOf(p) ? h("img", { src: urlOf(p), alt: "", loading: "lazy" }) : null))),
         n.photos.length > 1 ? count : null) : null,
-      h("div", { class: "nw-body" },
-        h("div", { class: "nw-date" }, dayOf(n.happened_on), n.published ? null : h("span", { class: "pill tbd" }, "BORRADOR"),
-          canEdit(n) && isLive(n) ? h("span", null, "· se ve hasta el " + endsAt(n).toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "numeric" })) : null),
-        h("h4", null, n.title),
-        n.body ? h("p", null, n.body) : null,
-        author ? h("div", { class: "nw-by" }, avatar(author.id, 24), "Subida por " + (isMine(n) ? "vos" : author.name)) : null,
-        canEdit(n) ? h("div", { class: "nw-actions" },
-          isLive(n) ? h("button", { class: "btn small", onclick: () => shareSheet(n) }, "Mandar por WhatsApp")
-            : n.published ? h("button", { class: "btn ghost small", onclick: () => again(n) }, "Mostrar otra semana")
-            : h("button", { class: "btn small", onclick: () => publish(n) }, "Publicar"),
-          h("button", { class: "icon-btn", "aria-label": "Editar noticia", onclick: () => compose(n) }, icon("pencil", 18)),
-          h("button", { class: "icon-btn", "aria-label": "Borrar noticia", onclick: () => remove(n) }, icon("trash", 18))) : null));
+      h("div", { class: "nw-date nw-when" }, dayOf(n.happened_on),
+        canEdit(n) && isLive(n) ? h("span", null, "Se ve hasta el " + endsAt(n).toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "numeric" })) : null),
+      canEdit(n) ? h("div", { class: "nw-actions" },
+        isLive(n) ? h("button", { class: "btn small", onclick: () => shareSheet(n) }, "Mandar por WhatsApp")
+          : n.published ? h("button", { class: "btn ghost small", onclick: () => again(n) }, "Mostrar otra semana")
+          : h("button", { class: "btn small", onclick: () => publish(n) }, "Publicar"),
+        h("button", { class: "icon-btn", "aria-label": "Editar noticia", onclick: () => compose(n) }, icon("pencil", 18)),
+        h("button", { class: "icon-btn", "aria-label": "Borrar noticia", onclick: () => remove(n) }, icon("trash", 18))) : null,
+      n.published ? h("section", { class: "nw-coms", "aria-label": "Comentarios" },
+        h("div", { class: "nw-list", id: "nw-list-" + n.id }, commentRows(n)),
+        isLive(n) ? commentForm(n) : null) : null);
+  }
+
+  // ---------- Comentarios ----------
+  function ago(iso) {
+    const m = Math.floor((Date.now() - new Date(iso)) / 60000);
+    if (m < 1) return "ahora";
+    if (m < 60) return `${m} min`;
+    if (m < 1440) return `${Math.floor(m / 60)} h`;
+    return new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+  }
+  function commentRows(n) {
+    const list = comments.get(n.id);
+    if (!list) return [h("p", { class: "muted small" }, n.comments ? "Cargando comentarios…" : countEmpty(n))];
+    if (!list.length) return [h("p", { class: "muted small" }, countEmpty(n))];
+    return list.map((c) => {
+      const who = S.members.find((m) => m.id === c.author_id);
+      return h("div", { class: "nw-com" }, avatar(c.author_id, 32),
+        h("div", { class: "nw-com-t" }, h("div", { class: "nw-date" }, h("b", null, who?.name ?? "Alguien"), " · " + ago(c.created_at)), h("div", { class: "nw-com-b" }, c.body)),
+        isAdmin() || c.author_id === S.me.member_id ? h("button", { class: "nw-x", "aria-label": "Borrar comentario", onclick: () => removeComment(n, c) }, "×") : null);
+    });
+  }
+  const countEmpty = (n) => isLive(n) ? "Todavía no comentó nadie." : "Sin comentarios.";
+  function commentForm(n) {
+    if (!inputs.has(n.id)) inputs.set(n.id, h("input", { class: "input", maxlength: "500", placeholder: "Escribí un comentario", "aria-label": "Escribí un comentario", autocomplete: "off", enterkeyhint: "send" }));
+    const input = inputs.get(n.id);
+    const btn = h("button", { class: "btn small", type: "submit" }, "Enviar");
+    return h("form", { class: "nw-cform", onsubmit: async (e) => {
+      e.preventDefault();
+      const body = input.value.trim();
+      if (!body || btn.disabled) return;
+      btn.disabled = true;
+      const { error } = await sb.from("news_comments").insert({ news_id: n.id, body });
+      btn.disabled = false;
+      if (error) return fail(error, "No se pudo comentar. Probá de nuevo.");
+      if (input.value.trim() === body) input.value = "";
+      await loadComments(n.id);
+    } }, input, btn);
+  }
+  async function loadComments(id) {
+    const { data, error } = await sb.from("news_comments").select("*").eq("news_id", id).order("id");
+    if (error) { console.error(error); return; }
+    comments.set(id, data);
+    const n = items.find((x) => x.id === id);
+    if (!n) return;
+    n.comments = data.length;
+    document.getElementById("nw-list-" + id)?.replaceChildren(...commentRows(n)); // solo la lista: no molesta a quien está escribiendo
+  }
+  async function removeComment(n, c) {
+    if (!await confirmModal("Borrar comentario", "No se puede deshacer.", "Borrar", true)) return;
+    const { error } = await sb.from("news_comments").delete().eq("id", c.id);
+    if (error) return fail(error, "No se pudo borrar");
+    await loadComments(n.id);
+  }
+  // Llegó o se borró un comentario de alguien: actualiza los contadores y la noticia abierta
+  async function refreshComments() {
+    const { data, error } = await sb.from("news").select("id, news_comments(count)");
+    if (error) { console.error(error); return; }
+    for (const d of data) {
+      const n = items.find((x) => x.id === d.id);
+      if (!n) continue;
+      n.comments = d.news_comments?.[0]?.count ?? 0;
+      const el = document.querySelector(`[data-cc="${n.id}"]`);
+      if (el) el.textContent = countText(n);
+    }
+    if (openId) await loadComments(openId);
   }
 
   function lightbox(n, start) {
@@ -190,7 +287,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
         const gone = (n?.photos || []).filter((p) => !row.photos.includes(p));
         if (gone.length) sb.storage.from("news").remove(gone).catch(() => {});
         close();
-        await load();
+        openId = data.id; await load(); loadComments(data.id);
         archive = data.published && !isLive(data); year = Number(data.happened_on.slice(0, 4)); render();
         toast(published ? "¡Publicada!" : "Borrador guardado");
       } catch (e) {
@@ -224,7 +321,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
     archive = false; await load(); render(); toast("Se ve una semana más");
   }
   async function remove(n) {
-    if (!await confirmModal("Borrar noticia", `Se borra "${n.title}" con sus fotos. No se puede deshacer.`, "Borrar", true)) return;
+    if (!await confirmModal("Borrar noticia", `Se borra "${n.title}" con sus fotos y comentarios. No se puede deshacer.`, "Borrar", true)) return;
     const { error } = await sb.from("news").delete().eq("id", n.id);
     if (error) return fail(error, "No se pudo borrar");
     if (n.photos.length) sb.storage.from("news").remove(n.photos).catch(() => {});
@@ -268,5 +365,5 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
     else if (param === "nueva") compose();
   }
 
-  return { load, view, open };
+  return { load, view, open, refreshComments };
 }

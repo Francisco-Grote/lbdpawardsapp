@@ -117,3 +117,32 @@ drop policy if exists news_photos_delete on storage.objects;
 create policy news_photos_delete on storage.objects for delete to authenticated
   using (bucket_id = 'news' and (public.is_admin()
     or ((storage.foldername(name))[1] = public.news_me()::text and not public.news_photo_used(name))));
+
+-- Comentarios (22/12): comenta cualquiera mientras la noticia se ve; cada uno borra los suyos y el admin, todos. Quedan guardados con la noticia.
+create table if not exists public.news_comments (
+  id          int generated always as identity primary key,
+  news_id     int  not null references public.news(id) on delete cascade,
+  author_id   int  default public.news_me() references public.members(id) on delete set null,
+  body        text not null check (length(trim(body)) between 1 and 500),
+  created_at  timestamptz not null default now()
+);
+create index if not exists news_comments_news_idx on public.news_comments (news_id, id);
+alter table public.news_comments enable row level security;
+revoke all on public.news_comments from anon, authenticated;
+grant select, delete on public.news_comments to authenticated;
+grant insert (news_id, body) on public.news_comments to authenticated;  -- autor y hora los pone la base
+drop policy if exists news_comments_read on public.news_comments;
+create policy news_comments_read on public.news_comments for select to authenticated
+  using (exists (select 1 from public.news n where n.id = news_id and n.published));  -- "news" ya filtra lo que ve cada uno
+drop policy if exists news_comments_insert on public.news_comments;
+create policy news_comments_insert on public.news_comments for insert to authenticated
+  with check (author_id = public.news_me() and exists (select 1 from public.news n
+    where n.id = news_id and n.published and n.published_at > now() - interval '7 days'));
+drop policy if exists news_comments_delete on public.news_comments;
+create policy news_comments_delete on public.news_comments for delete to authenticated
+  using (public.is_admin() or author_id = public.news_me());
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'news_comments') then
+    alter publication supabase_realtime add table public.news_comments;
+  end if;
+end $$;

@@ -1,11 +1,11 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612222310";
-import { createFutTenis } from "./futtenis.js?v=202612222310";
-import { createNews } from "./news.js?v=202612222310";
-import { createPush } from "./push.js?v=202612222310";
-import { createSplit } from "./split.js?v=202612222310";
-import { createQuiz } from "./quiz.js?v=202612222310";
+import { createAwards } from "./awards.js?v=202612222330";
+import { createFutTenis } from "./futtenis.js?v=202612222330";
+import { createNews } from "./news.js?v=202612222330";
+import { createPush } from "./push.js?v=202612222330";
+import { createSplit } from "./split.js?v=202612222330";
+import { createQuiz } from "./quiz.js?v=202612222330";
 
 const $app = document.getElementById("app");
 
@@ -117,6 +117,7 @@ const fmtDate = (iso) => new Date(iso).toLocaleString("es-AR", { weekday: "short
 // Íconos estilo Lucide. Marcado fijo escrito acá (nunca datos de usuarios).
 const ICONS = {
   news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>',
+  chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
   wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/><path d="M22 12h-5a2 2 0 0 0 0 4h5z"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -281,7 +282,7 @@ async function loadMyVotes(year, force = false) {
   S.votesLoadedFor = year;
 }
 
-let rtTimer, splitTimer, rtChannel;
+let rtTimer, splitTimer, comTimer, rtChannel;
 function subscribeRealtime() {
   if (rtChannel) sb.removeChannel(rtChannel);
   const ch = (rtChannel = sb.channel("lbdp-public"));
@@ -296,6 +297,10 @@ function subscribeRealtime() {
   ch.on("postgres_changes", { event: "*", schema: "public", table: "news" }, async () => {
     await news.load();
     if (S.tab === "hoy" && S.hoySec === "news") render();
+  });
+  ch.on("postgres_changes", { event: "*", schema: "public", table: "news_comments" }, () => {
+    clearTimeout(comTimer);
+    comTimer = setTimeout(() => news.refreshComments(), 300);
   });
   for (const table of ["split_groups", "split_expenses"]) ch.on("postgres_changes", { event: "*", schema: "public", table }, () => {
     clearTimeout(splitTimer);
