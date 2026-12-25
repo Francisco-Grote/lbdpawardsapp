@@ -24,6 +24,7 @@ Stack: HTML/JS sin build + [Supabase](https://supabase.com) (Postgres, Auth y Re
 - `petardo-salta.svg` (cargas y esperas: salta los premios), `petardo-logo.svg` (encabezado) y `petardo-camina.svg` (botones y avisos): el logo animado.
 - `supabase/futtenis.sql` + `futtenis.js`: torneo de fútbol tenis por parejas (oculto hasta que se habilita en Admin → Ediciones).
 - `supabase/news.sql` + `news.js` + `news.css`: LBDP News. Las fotos van a un bucket privado (`news`), nunca al repo.
+- `fiestas.js`: saludo de Navidad (24 y 25/12) y Año Nuevo (31/12 y 1/1) arriba de las noticias, automático todos los años. Vista previa: `?news&fiesta=01-01`.
 - `push.js` + `sw.js` + `supabase/push.sql` + `supabase/functions/push`: notificaciones de la app (noticias de la semana y cumpleaños a las 9). En iPhone hay que agregar la app a inicio.
 - `responsive.css`: tablet, compu (menú lateral), pantallas grandes y celu acostado.
 - `config.js`: URL y anon key de Supabase (la anon key es pública por diseño).

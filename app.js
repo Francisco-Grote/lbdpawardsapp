@@ -1,11 +1,12 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from "./config.js";
-import { createAwards } from "./awards.js?v=202612222330";
-import { createFutTenis } from "./futtenis.js?v=202612222330";
-import { createNews } from "./news.js?v=202612222330";
-import { createPush } from "./push.js?v=202612222330";
-import { createSplit } from "./split.js?v=202612222330";
-import { createQuiz } from "./quiz.js?v=202612222330";
+import { createAwards } from "./awards.js?v=202612250020";
+import { createFutTenis } from "./futtenis.js?v=202612250020";
+import { createNews } from "./news.js?v=202612250020";
+import { createFiestas } from "./fiestas.js?v=202612250020";
+import { createPush } from "./push.js?v=202612250020";
+import { createSplit } from "./split.js?v=202612250020";
+import { createQuiz } from "./quiz.js?v=202612250020";
 
 const $app = document.getElementById("app");
 
@@ -369,7 +370,8 @@ const IS_AWARDS = PARAMS.get("pantalla") === "premios";
 const awards = sb ? createAwards({ h, sb, S, toast, catsForYear, catIcon, catKey, member, mName, joinNames, initials, petardo, walker, confetti, votingOpen }) : null;
 const ft = sb ? createFutTenis({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, joinNames, confetti, render, edition, byName, canScore: (y) => !!edition(y)?.ft_open && isScorer(y), editTeams: bpEditTeams, cols, year: 2026 }) : null;
 const push = sb ? createPush({ h, sb, S, toast, fail, confirmModal, icon, render, onOpen: async () => { if (!S.me) return; await news.load(); S.hoySec = "news"; setTab("hoy"); } }) : null;
-const news = sb ? createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) : null;
+const fiestas = createFiestas({ h, confetti, render, isVisible: () => !!S.me && S.tab === "hoy" && S.hoySec === "news" });
+const news = sb ? createNews({ fiestas, push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) : null;
 const split = sb ? createSplit({ h, sb, S, toast, fail, confirmModal, icon, avatar, mName, byName, pageHead: (...a) => pageHead(...a), dropdown, render, loader }) : null;
 const goQuiz = () => { S.hoySec = "quiz"; setTab("hoy"); };
 

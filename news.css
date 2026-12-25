@@ -70,3 +70,18 @@
 .nw-com-b { font-size: 15px; line-height: 1.4; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
 .nw-cform { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .nw-cform .input { flex: 1; min-width: 0; }
+
+/* Saludo de las fiestas (fiestas.js) */
+.fiesta { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 18px; margin-bottom: 14px; border-radius: 22px; color: #fff; box-shadow: var(--shadow); }
+.fiesta.navidad { background: linear-gradient(120deg, #B3202E, #7A1430 45%, #0F6B45); }
+.fiesta.anio { background: linear-gradient(120deg, #1B2A7A, #2563EB 55%, #8A5A00); }
+.fiesta > div, .fiesta-e { position: relative; }
+.fiesta-e { font-size: 44px; line-height: 1; }
+.fiesta b { display: block; font-family: var(--display); font-weight: 400; font-size: 34px; line-height: 1; letter-spacing: 1px; }
+.fiesta small { display: block; margin-top: 5px; font-size: 14px; line-height: 1.35; }
+.fiesta i { position: absolute; top: -8px; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .55); animation: nieve 6s linear infinite; }
+.fiesta.anio i { background: #FFD166; }
+.fiesta i:nth-child(1) { left: 6%; } .fiesta i:nth-child(2) { left: 18%; animation-delay: -2.1s; } .fiesta i:nth-child(3) { left: 29%; animation-delay: -4.4s; }
+.fiesta i:nth-child(4) { left: 41%; animation-delay: -1.2s; } .fiesta i:nth-child(5) { left: 53%; animation-delay: -5.2s; } .fiesta i:nth-child(6) { left: 64%; animation-delay: -3s; }
+.fiesta i:nth-child(7) { left: 76%; animation-delay: -.6s; } .fiesta i:nth-child(8) { left: 87%; animation-delay: -3.8s; } .fiesta i:nth-child(9) { left: 95%; animation-delay: -1.8s; }
+@keyframes nieve { to { transform: translate(14px, 130px); } }

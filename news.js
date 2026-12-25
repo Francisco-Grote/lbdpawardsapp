@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 const MAX_PHOTOS = 10, MAX_SIDE = 1600, URL_TTL = 6 * 3600, LIVE_DAYS = 7; // LIVE_DAYS: el mismo plazo está en supabase/news.sql (news_read)
 
-export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) {
+export function createNews({ fiestas, push, h, sb, S, toast, fail, confirmModal, icon, avatar, joinNames, dropdown, cols, render, loader }) {
   let items = [], failed = false, loaded = false, year = null, target = null, archive = false, openId = null;
   const comments = new Map(), inputs = new Map(); // por noticia: comentarios bajados y campo para escribir (se reusa para no perder el texto)
   const urls = new Map(); // ruta → { url, exp }
@@ -66,6 +66,7 @@ export function createNews({ push, h, sb, S, toast, fail, confirmModal, icon, av
     const foc = document.activeElement;
     if ([...inputs.values()].includes(foc)) queueMicrotask(() => foc.isConnected && foc.focus({ preventScroll: true }));
     return [
+      fiestas.card(),
       push.card(),
       birthdays(),
       h("div", { class: "nw-top" },
